@@ -1,0 +1,6 @@
+{
+ "fig_pipeline": "Alur pipeline estimasi dimensi dan volume lubang jalan dari akuisisi depth map OAK-D Pro hingga analisis sensitivitas parameter. Setiap langkah dicatat sebagai diagnostik (valid_ratio, plane_rms, contamin, coverage) untuk audit hasil.",
+ "fig_e3_volume_error": "Error volume relatif terhadap ground truth analitik pada geometri sintetis, untuk variasi ukuran voxel (a) dan resolusi grid (b). Kedua panel memakai metrik master yang sama sehingga dapat dibandingkan langsung.",
+ "fig_e3_coverage": "Coverage sel raster yang memiliki data pada geometri sintetis, untuk variasi ukuran voxel (a) dan resolusi grid (b). Coverage menurun tajam ketika ukuran sel lebih kecil daripada jarak antar titik, sehingga nilai-nilai tersebut bertumpu pada ekstrapolasi pengisian sel kosong.",
+ "fig_e3_fill_rule": "Perbandingan aturan penanganan sel kosong pada 36 kombinasi parameter: R1 tanpa pengisian versus R2 nearest fill. Panel (a) memperlihatkan setiap run terhadap garis 1:1; panel (b) memperlihatkan nilai error terburuk per resolusi grid."
+}

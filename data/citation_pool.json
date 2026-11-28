@@ -1,0 +1,16 @@
+{"papers": [
+{"title": "Pavement Potholes Quantification: A Study Based on 3D Point Cloud Analysis", "year": 2025, "doi": "10.1109/ACCESS.2025.3531766"},
+{"title": "3D reconstruction and segmentation system for pavement potholes based on improved structure-from-motion (SFM) and deep learning", "year": 2023, "doi": "10.1016/j.conbuildmat.2023.132499"},
+{"title": "Architecture for pavement pothole evaluation using deep learning, machine vision, and fuzzy logic", "year": 2025, "doi": "10.1016/j.cscm.2025.e04440"},
+{"title": "Deep Learning Enhanced Feature Extraction of Potholes Using Vision and LiDAR Data for Road Maintenance", "year": 2024, "doi": "10.1109/ACCESS.2024.3512783"},
+{"title": "High-Precision Volume Measurement of Potholes in Pavement Maintenance", "year": 2022, "doi": "10.1155/2022/9157849"},
+{"title": "Cost-effective LiDAR for pothole detection and quantification using a low-point-density approach", "year": 2025, "doi": "10.1016/j.autcon.2025.106006"},
+{"title": "Road Pothole Recognition and Size Measurement Based on the Fusion of Camera and LiDAR", "year": 2025, "doi": "10.1109/ACCESS.2025.3549835"},
+{"title": "A Robotized Raspberry-Based System for Pothole 3D Reconstruction and Mapping", "year": 2023, "doi": "10.3390/s23135860"},
+{"title": "Pothole 3D Reconstruction With a Novel Imaging System and Structure From Motion Techniques", "year": 2021, "doi": "10.1109/TITS.2021.3054026"},
+{"title": "An Enhanced YOLOv8 Model for Real-Time and Accurate Pothole Detection and Measurement", "year": 2024, "doi": null},
+{"title": "The Use of Lidar and Artificial Intelligence Algorithms for Detection and Size Estimation of Potholes", "year": 2024, "doi": "10.3390/buildings14041078"},
+{"title": "High-Precision 3D Recognition of Road Potholes Based on Binocular Vision and Cross-Modal Feature Fusion", "year": 2025, "doi": "10.5194/isprs-archives-XLVIII-4-W14-2025-291-2025"},
+{"title": "YOLOv8 and point cloud fusion for enhanced road pothole detection and quantification", "year": 2025, "doi": "10.1038/s41598-025-94993-0"},
+{"title": "Pothole Detection Using Machine Learning and Computer Vision Techniques", "year": 2025, "doi": null}
+]}

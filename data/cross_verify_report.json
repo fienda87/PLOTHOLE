@@ -1,0 +1,31 @@
+{
+  "total_papers": 14,
+  "indices_checked": [
+    "crossref"
+  ],
+  "indices_unavailable": [],
+  "summary": {
+    "high": 12,
+    "medium": 0,
+    "low": 2,
+    "conflict": 0
+  },
+  "flagged": [
+    {
+      "bibtex_key": null,
+      "title": "An Enhanced YOLOv8 Model for Real-Time and Accurate Pothole Detection and Measurement",
+      "confidence": "low",
+      "notes": [
+        "not found in Crossref or OpenAlex — possible phantom citation"
+      ]
+    },
+    {
+      "bibtex_key": null,
+      "title": "Pothole Detection Using Machine Learning and Computer Vision Techniques",
+      "confidence": "low",
+      "notes": [
+        "not found in Crossref or OpenAlex — possible phantom citation"
+      ]
+    }
+  ]
+}
