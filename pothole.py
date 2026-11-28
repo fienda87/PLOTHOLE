@@ -320,10 +320,14 @@ class Result:
     contamin: float
 
 
-def measure(pts, **kw):
-    """Estimasi L/W/kedalaman/volume satu lubang. Satuan SI (m, m3)."""
+def measure(pts, view_origin=(0.0, 0.0, 0.0), **kw):
+    """Estimasi L/W/kedalaman/volume satu lubang. Satuan SI (m, m3).
+
+    `view_origin` = posisi kamera di kerangka point cloud. Default (0,0,0) =
+    cloud sudah di kerangka kamera (kasus lapangan). Data sintetis yang dibangun
+    di kerangka jalan harus memanggil `view_origin=(0, 0, +jarak)`.
+    """
     p = {**DEFAULTS, **kw}
-    view_origin = p.pop("view_origin", None)
     pts = preprocess(np.asarray(pts, float), p["voxel"], p["sor_k"], p["sor_std"])
     plane, inl, diag = fit_reference_plane(
         pts, p["ransac_thresh"], p["t_hole"], p["ring_max_factor"],
@@ -427,15 +431,16 @@ def selftest():
 
     # 2. plane recovery
     pts = synth_pothole()
+    CAM = (0.0, 0.0, 1.5)   # kamera di atas bidang jalan (kerangka sintetis)
     p2 = preprocess(pts, 0.005, 20, 2.0)
-    plane, inl, diag = fit_reference_plane(p2, 0.005, 0.005, 3.0)
+    plane, inl, diag = fit_reference_plane(p2, 0.005, 0.005, 3.0, view_origin=CAM)
     check("normal bidang < 2 deg", np.degrees(np.arccos(abs(plane[0][2]))) < 2.0,
           f"n={plane[0].round(4)}, rms={diag['rms']*1000:.2f} mm")
     check("kontaminasi inlier < 5%", diag.get("contamin", 1) < 0.05,
           f"{diag.get('contamin', float('nan'))*100:.1f}%")
 
     # 3. dimensi + volume
-    r = measure(pts)
+    r = measure(pts, view_origin=CAM)
     check("kedalaman maks 40 mm +-10%", abs(r.max_depth - 0.04) < 0.004,
           f"{r.max_depth*1000:.1f} mm")
     check("diameter OBB ~100 mm +-8%", abs(r.length - 0.10) < 0.008,
@@ -447,20 +452,31 @@ def selftest():
     # 4. sensitivitas: volume vs grid (harus relatif stabil, tidak monoton salah)
     vols = {}
     for cell in (0.002, 0.005, 0.010):
-        vols[cell] = measure(pts, cell=cell).volume
+        vols[cell] = measure(pts, cell=cell, view_origin=CAM).volume
     spread = (max(vols.values()) - min(vols.values())) / v_true
     check("sebaran volume antar grid < 10%", spread < 0.10,
           " ".join(f"{k*1000:.0f}mm:{v*1e6:.0f}" for k, v in vols.items()))
 
-    # 5. invariansi orientasi (normal RANSAC bisa terbalik)
+    # 5. REGRESI: lubang lebih dangkal dari 3*tau (mode gagal aturan ekor lama)
+    shallow = synth_pothole(a=0.075, h=0.010)
+    v_sh, _ = spheroidal_cap(0.075, 0.010)
+    r_s = measure(shallow, view_origin=CAM)
+    check("lubang 10 mm < 3*tau: volume positif", r_s.volume > 0,
+          f"{r_s.volume*1e6:.1f} cm3")
+    check("lubang 10 mm < 3*tau: error < 35%",
+          abs(r_s.volume - v_sh) / v_sh < 0.35,
+          f"err {100*(r_s.volume-v_sh)/v_sh:+.1f}%")
+
+    # 5b. orientasi pose kamera: kamera di atas vs cloud dicerminkan + kamera di bawah
     mirrored = pts * np.array([1.0, 1.0, -1.0])
-    r_m = measure(mirrored)
-    check("mirror z: volume tetap", abs(r_m.volume - r.volume) / r.volume < 0.02,
+    r_m = measure(mirrored, view_origin=(0.0, 0.0, -1.5))
+    check("pose kamera: mirror + kamera dicerminkan, volume sama",
+          abs(r_m.volume - r.volume) / r.volume < 0.02,
           f"{r_m.volume*1e6:.1f} vs {r.volume*1e6:.1f} cm3")
 
     # 6. voxel size: detail hilang saat voxel besar (boleh gagal deteksi = degradasi)
     try:
-        v_big = measure(pts, voxel=0.02).volume
+        v_big = measure(pts, voxel=0.02, view_origin=CAM).volume
         dev = abs(v_big - v_true) / v_true
         msg = f"{v_big*1e6:.1f} cm3 (err {100*(v_big-v_true)/v_true:+.1f}%)"
     except RuntimeError as e:
