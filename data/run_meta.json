@@ -1,0 +1,26 @@
+{
+ "timestamp": "2026-11-28T19:23:10",
+ "git_commit": "b5ce9fa",
+ "git_dirty": true,
+ "script": "diag_shallow.py",
+ "script_sha256": "64b01a114cd1ab93",
+ "pothole_sha256": "44007ec225b9d2ad",
+ "python": "3.10.6",
+ "baseline": {
+  "voxel_mm": 2,
+  "cell_mm": 2,
+  "tau_mm": 5,
+  "t_hole_mm": 5,
+  "fill": "R2",
+  "ring_factor": 3.0,
+  "sor": "k=20,std=2.0",
+  "ransac_iters": 2000,
+  "ransac_seed": 0,
+  "orientation": "view_origin"
+ },
+ "extra": {
+  "numpy": "2.1.2",
+  "scipy": "1.15.3",
+  "note": "B0 = sintetis saja; baseline lapangan diturunkan dari E2"
+ }
+}

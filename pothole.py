@@ -130,14 +130,24 @@ def _refit(pts):
     return n, -n @ c
 
 
-def _orient_cavity(plane, pts, thresh):
+def _orient_cavity(plane, pts, thresh, view_origin=None):
     """Paksa arah normal: cekungan (lubang) harus bernilai jarak negatif.
 
-    SVD/RANSAC memberi tanda normal sembarang. Ekor distribusi jarak (titik jauh
-    dari bidang) dipakai untuk menentukan sisi cekungan, sehingga pipeline tetap
-    benar walau orientasi kamera/PLY berubah.
+    SVD/RANSAC memberi tanda normal sembarang. Dua aturan, berurutan:
+
+    1. `view_origin` (posisi kamera, default None): kamera selalu di atas jalan,
+       jadi origin harus berada di sisi positif bidang. Deterministik, tidak
+       bergantung `thresh`. Ini aturan utama untuk data kamera.
+    2. Fallback ekor distribusi `|d| > 3*thresh`: hanya untuk cloud tanpa pose
+       (mis. PLY). Gagal bila kedalaman lubang < 3*thresh (ekor kosong -> tanda
+       normal tetap acak).
     """
     n, d0 = plane
+    if view_origin is not None:
+        o = np.asarray(view_origin, float)
+        s = float(n @ o + d0)
+        if abs(s) > 1e-9:
+            return (-n, -d0) if s < 0 else plane
     dist = pts @ n + d0
     tail = np.abs(dist) > 3 * thresh
     if tail.sum() < 10:
@@ -145,7 +155,7 @@ def _orient_cavity(plane, pts, thresh):
     return (-n, -d0) if (dist[tail] > 0).mean() > 0.5 else plane
 
 
-def fit_reference_plane(pts, thresh, t_hole, ring_factor, rng=None):
+def fit_reference_plane(pts, thresh, t_hole, ring_factor, rng=None, view_origin=None):
     """Dua pass: plane global, lalu refit hanya pada jalan utuh dekat lubang.
 
     Pass 2 membuang titik dengan d < -t_hole (dalam cekungan) agar bidang tidak
@@ -154,7 +164,7 @@ def fit_reference_plane(pts, thresh, t_hole, ring_factor, rng=None):
     plane, inl, diag = fit_plane_ransac(pts, thresh, rng=rng)
     if plane is None:
         return None, inl, diag
-    plane = _orient_cavity(plane, pts, thresh)
+    plane = _orient_cavity(plane, pts, thresh, view_origin)
     d = _plane_dist(pts, plane)
     hole = d < -t_hole
 
@@ -175,7 +185,7 @@ def fit_reference_plane(pts, thresh, t_hole, ring_factor, rng=None):
 
     sel = inl & (~hole) & ring
     if sel.sum() >= 50:
-        plane = _orient_cavity(_refit(pts[sel]), pts, thresh)
+        plane = _orient_cavity(_refit(pts[sel]), pts, thresh, view_origin)
         d = _plane_dist(pts, plane)
         hole = d < -t_hole
         sel = (np.abs(d) < thresh) & (~hole) & ring
@@ -313,9 +323,11 @@ class Result:
 def measure(pts, **kw):
     """Estimasi L/W/kedalaman/volume satu lubang. Satuan SI (m, m3)."""
     p = {**DEFAULTS, **kw}
+    view_origin = p.pop("view_origin", None)
     pts = preprocess(np.asarray(pts, float), p["voxel"], p["sor_k"], p["sor_std"])
     plane, inl, diag = fit_reference_plane(
-        pts, p["ransac_thresh"], p["t_hole"], p["ring_max_factor"])
+        pts, p["ransac_thresh"], p["t_hole"], p["ring_max_factor"],
+        view_origin=view_origin)
     if plane is None:
         raise RuntimeError("plane fit gagal")
     field, occ, centers, _, _ = raster_depth(pts, plane, p["cell"])
