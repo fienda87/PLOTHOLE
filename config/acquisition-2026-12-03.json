@@ -1,0 +1,21 @@
+{
+  "device": "OAK-D Lite",
+  "note": "Dibekukan 2026-12-03 sebelum E2. Nilai di bawah adalah titik awal, bukan hasil ukur. Setiap perubahan = berkas baru bertanggal, bukan edit di tempat.",
+  "fps": 15.0,
+  "settle_s": 2.0,
+  "stereo_size": [640, 480],
+  "rgb_size": [1280, 720],
+  "subpixel": true,
+  "lr_check": true,
+  "extended_disparity": false,
+  "median_filter": "off",
+  "spatial_filter": "off",
+  "temporal_filter": "off",
+  "speckle_filter": "off",
+  "rationale": "Filter on-device dimatikan agar noise mentah terukur di E2; median N frame dilakukan di host (bukan filter temporal kamera).",
+  "open_questions": [
+    "Preset depth (DEFAULT/HIGH_DENSITY/HIGH_ACCURACY) belum dipilih",
+    "Extended disparity: 20 cm vs 35 cm MinZ, belum diputuskan",
+    "Jumlah frame N: 1 vs 15/30, belum diputuskan"
+  ]
+}

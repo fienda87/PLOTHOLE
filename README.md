@@ -1,13 +1,13 @@
 # skripsi-pothole
 
-Pipeline estimasi dimensi & volume lubang jalan dari point cloud OAK-D Pro.
+Pipeline estimasi dimensi & volume lubang jalan dari point cloud OAK-D Lite.
 Angka acuan: **evaluasi akurasi** (dimensi + volume) dan **sensitivitas parameter** (OFAT).
 
 ## Isi
 | File | Fungsi |
 |---|---|
 | `pothole.py` | pipeline: depth→cloud→SOR→voxel→RANSAC (2 pass)→ROI→OBB 2D→grid integration→metrik; + selftest + sweep OFAT |
-| `capture.py` | akuisisi OAK-D Pro: N frame, median depth, K, std map, .ply |
+| `capture.py` | akuisisi OAK-D Lite: N frame, median depth, K, std map, .ply |
 | `fill_test.py` | uji bias aturan sel kosong (R1 exclude vs R2 nearest fill), GT kedalaman analitik |
 | `data/` | data uji sintetis + CSV hasil sweep |
 
@@ -24,7 +24,7 @@ python pothole.py --ply data/lubang01/cloud.ply --gt-volume 512.3 --sweep voxel:
 python pothole.py --ply L.ply --gt-volume 512.3 --sweep cell:0.002,0.005,0.01 --csv data/sweep_cell.csv
 python pothole.py --ply L.ply --gt-volume 512.3 --sweep ransac_thresh:0.002,0.005,0.01
 ```
-Akuisisi: `python capture.py --out data/lubang01 --frames 30 --ir on --distance 1.0`
+Akuisisi: `python capture.py --out data/lubang01 --frames 30 --distance 1.0`
 
 ## Keputusan implementasi (alasan metodologis)
 - **Segmentasi di raster kedalaman, bukan titik mentah.** Titik jarang membuat ROI pecah saat `cell` < jarak antar titik. Sel kosong diisi nilai sel terdekat (`distance_transform_edt`), lalu ROI = komponen terhubung `field > t_hole`.
@@ -55,6 +55,6 @@ Bias R2 per sel membesar dengan ukuran sel: 0,3 mm (cell 1 mm) → 4,2 mm (cell 
 Implikasi sementara: **volume tahan terhadap perubahan parameter pada data bersih; dimensi dan coverage tidak.** Threshold RANSAC tidak berpengaruh pada bidang sintetis yang benar-benar rata → wajib diuji di data lapangan.
 
 ## Belum
-- `capture.py` belum diuji tanpa perangkat (API DepthAI v3: Camera/StereoDepth/ImageAlign — verifikasi saat OAK-D tersambung).
-- Kalibrasi jarak/IR (E1), SOP pasir (E2), ROI manual pembanding.
-- Alpha shape/mesh pembanding: belum diimplementasi (memang opsional).
+- `capture.py` belum pernah dijalankan pada perangkat. OAK-D Lite = stereo pasif (tanpa IR), konfigurasi dibekukan di `config/acquisition-2026-12-03.json`; verifikasi API DepthAI v3 saat kamera tersambung.
+- E2 (σ_eff per jarak, skala, coverage di aspal) — prioritas tertinggi.
+- GT pasir/air dan validasi cetakan; protokol survei; baseline lapangan `B_field`.

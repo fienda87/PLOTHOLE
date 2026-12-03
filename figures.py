@@ -212,7 +212,7 @@ def fig_pipeline():
     ax.plot([xs[4] + w / 2, xs[0] + w / 2], [3.1, 3.1], color=PALETTE["border"], lw=0.8)
     arrow(xs[0] + w / 2, 3.1, xs[0] + w / 2, bot_y + h, rad=0.0)
 
-    ax.text(5.0, 5.6, "Pipeline estimasi dimensi & volume lubang jalan (OAK-D Pro)",
+    ax.text(5.0, 5.6, "Pipeline estimasi dimensi & volume lubang jalan (OAK-D Lite)",
             ha="center", va="center", fontsize=9, fontweight="bold", color="#1a1a1a")
     fig.tight_layout()
     path = os.path.join(OUT, "fig_pipeline.png")
@@ -224,7 +224,7 @@ def fig_pipeline():
 CAPTIONS = {
     "fig_pipeline": (
         "Alur pipeline estimasi dimensi dan volume lubang jalan dari akuisisi depth map "
-        "OAK-D Pro hingga analisis sensitivitas parameter. Setiap langkah dicatat sebagai "
+        "OAK-D Lite hingga analisis sensitivitas parameter. Setiap langkah dicatat sebagai "
         "diagnostik (valid_ratio, plane_rms, contamin, coverage) untuk audit hasil."
     ),
     "fig_e3_volume_error": (

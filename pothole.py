@@ -1,4 +1,4 @@
-"""Pipeline estimasi dimensi & volume lubang jalan dari point cloud OAK-D Pro.
+"""Pipeline estimasi dimensi & volume lubang jalan dari point cloud OAK-D Lite.
 
 Alur: depth map -> point cloud -> pra-proses -> bidang referensi (RANSAC 2 pass)
 -> ROI lubang -> dimensi (OBB 2D) -> volume (grid integration) -> evaluasi.
