@@ -1,0 +1,22 @@
+{
+  "device": "OAK-D Lite",
+  "variant": "0.5 m close range",
+  "note": "Konfigurasi TERPISAH untuk uji 0,5 m di E2. Extended disparity AKTIF; MinZ turun (~20-40 cm) tetapi noise/artefak naik. Jangan mencampur hasilnya dengan konfigurasi 0,7-1,0 m.",
+  "fps": 15.0,
+  "settle_s": 2.0,
+  "stereo_size": [640, 480],
+  "rgb_size": [1280, 720],
+  "subpixel": true,
+  "lr_check": true,
+  "extended_disparity": true,
+  "median_filter": "off",
+  "spatial_filter": "off",
+  "temporal_filter": "off",
+  "speckle_filter": "off",
+  "rationale": "0,5 m berada di bawah ideal range (~80 cm) dan dekat MinZ. Extended disparity memperluas rentang disparitas, dengan konsekuensi akurasi turun. Hasil 0,5 m dilaporkan sebagai konfigurasi terpisah, bukan digabung.",
+  "open_questions": [
+    "Apakah 0,5 m benar-benar diperlukan untuk lubang dangkal?",
+    "Preset depth belum dipilih",
+    "Jumlah frame N belum diputuskan"
+  ]
+}

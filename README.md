@@ -55,6 +55,6 @@ Bias R2 per sel membesar dengan ukuran sel: 0,3 mm (cell 1 mm) → 4,2 mm (cell 
 Implikasi sementara: **volume tahan terhadap perubahan parameter pada data bersih; dimensi dan coverage tidak.** Threshold RANSAC tidak berpengaruh pada bidang sintetis yang benar-benar rata → wajib diuji di data lapangan.
 
 ## Belum
-- `capture.py` belum pernah dijalankan pada perangkat. OAK-D Lite = stereo pasif (tanpa IR), konfigurasi dibekukan di `config/acquisition-2026-12-03.json`; verifikasi API DepthAI v3 saat kamera tersambung.
+- `capture.py` belum pernah dijalankan pada perangkat. OAK-D Lite = stereo pasif (tanpa IR), konfigurasi dibekukan di `config/acquisition-2026-12-03.json` (0,7–1,0 m) dan `config/acquisition-2026-12-03-05m-extended.json` (0,5 m, extended disparity); verifikasi API DepthAI v3 saat kamera tersambung.
 - E2 (σ_eff per jarak, skala, coverage di aspal) — prioritas tertinggi.
 - GT pasir/air dan validasi cetakan; protokol survei; baseline lapangan `B_field`.
