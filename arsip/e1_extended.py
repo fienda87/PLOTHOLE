@@ -35,7 +35,7 @@ def _tilt(pts, deg):
     return pts @ R.T
 
 
-def geom_sphere(a=0.05, h=0.04, noise=0.001, seed=0, tilt=0.0):
+def geom_sphere(a=0.05, h=0.04, noise=0.001, seed=0, tilt=0.0, noise_mode="z2", z0=0.7):
     rng = np.random.default_rng(seed)
     _, R = P.spheroidal_cap(a, h)
     r = a * np.sqrt(rng.random(12000))
@@ -48,10 +48,10 @@ def geom_sphere(a=0.05, h=0.04, noise=0.001, seed=0, tilt=0.0):
     if tilt:
         pts = _tilt(pts, tilt)
     v = P.spheroidal_cap(a, h)[0]
-    return pts + rng.normal(0, noise, pts.shape), v
+    return P.add_sensor_noise(pts, noise, seed + 100000, mode=noise_mode, cam_origin=(0, 0, z0), z0=z0), v
 
 
-def geom_cylinder(r=0.05, h=0.04, noise=0.001, seed=1):
+def geom_cylinder(r=0.05, h=0.04, noise=0.001, seed=1, noise_mode="z2", z0=0.7):
     rng = np.random.default_rng(seed)
     n = 12000
     rr = r * np.sqrt(rng.random(n))
@@ -63,10 +63,10 @@ def geom_cylinder(r=0.05, h=0.04, noise=0.001, seed=1):
     wall = np.column_stack([r * np.cos(thw), r * np.sin(thw), zw])
     road = _road(rng, 60000, lambda x, y: np.hypot(x, y) > r)
     pts = np.vstack([road, bottom, wall])
-    return pts + rng.normal(0, noise, pts.shape), np.pi * r * r * h
+    return P.add_sensor_noise(pts, noise, seed + 100000, mode=noise_mode, cam_origin=(0, 0, z0), z0=z0), np.pi * r * r * h
 
 
-def geom_box(w=0.10, l=0.08, h=0.03, noise=0.001, seed=2):
+def geom_box(w=0.10, l=0.08, h=0.03, noise=0.001, seed=2, noise_mode="z2", z0=0.7):
     rng = np.random.default_rng(seed)
     n = 12000
     bottom = np.column_stack([rng.uniform(-w / 2, w / 2, n),
@@ -83,7 +83,7 @@ def geom_box(w=0.10, l=0.08, h=0.03, noise=0.001, seed=2):
     road = _road(rng, 60000,
                  lambda x, y: ~((np.abs(x) <= w / 2) & (np.abs(y) <= l / 2)))
     pts = np.vstack([road, bottom, wall])
-    return pts + rng.normal(0, noise, pts.shape), w * l * h
+    return P.add_sensor_noise(pts, noise, seed + 100000, mode=noise_mode, cam_origin=(0, 0, z0), z0=z0), w * l * h
 
 
 def run(pts, v_true, **kw):

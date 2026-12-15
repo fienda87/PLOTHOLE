@@ -13,6 +13,11 @@ Aturan:
 import json
 import re
 import sys
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
 from pathlib import Path
 
 LEDGER = Path(__file__).with_name("data") / "klaim-angka.json"
@@ -20,11 +25,15 @@ LEDGER = Path(__file__).with_name("data") / "klaim-angka.json"
 SKIP_PATTERNS = [
     r"\{\{[^}]*\}\}",                      # penanda
     r"\d{4}-\d{2}-\d{2}",                  # tanggal
+    r"\d+\s*[–-]\s*\d+\s*(?:Des|Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov)\w*",  # rentang tanggal
+    r"\b(?:19|20)\d{2}\b",               # tahun
+    r"\d+\s*(?:Des|Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov)\w*",  # tanggal tunggal
     r"\([^)]*\b(?:19|20)\d{2}\b[^)]*\)",   # sitasi (Nama, 2026)
     r"hlm\.\s*\d+",                        # halaman
     r"\(\d+\.\d+\)",                       # label persamaan
     r"\b(?:Tabel|Gambar|Persamaan|Bab|Subbab)\s+\d+(?:\.\d+)*",
     r"\b\d+\.\d+(?:\.\d+)*\b",             # nomor subbab/persamaan bertitik
+    r"(?m)^\|\s*\d+\s*\|",             # kolom nomor tabel
 ]
 TOKEN = re.compile(r"(?<![A-Za-z0-9_])\d+(?:,\d+)?")
 

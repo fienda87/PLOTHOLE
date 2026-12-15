@@ -33,7 +33,7 @@ def cylinder_pts(radius, h, noise, seed):
     xy = xy[np.hypot(xy[:, 0], xy[:, 1]) > radius]
     road = np.column_stack([xy, np.zeros(len(xy))])
     pts = np.vstack([road, floor, wall])
-    return pts + rng.normal(0, noise, pts.shape)
+    return P.add_sensor_noise(pts, noise, seed + 100000, mode=noise_mode, cam_origin=(0, 0, z0), z0=z0)
 
 
 def cap_pts(radius, h, noise, seed):
@@ -50,7 +50,7 @@ def cap_pts(radius, h, noise, seed):
     xy = xy[np.hypot(xy[:, 0], xy[:, 1]) > radius]
     road = np.column_stack([xy, np.zeros(len(xy))])
     pts = np.vstack([road, bowl])
-    return pts + rng.normal(0, noise, pts.shape)
+    return P.add_sensor_noise(pts, noise, seed + 100000, mode=noise_mode, cam_origin=(0, 0, z0), z0=z0)
 
 
 def measure(pts, t_hole):

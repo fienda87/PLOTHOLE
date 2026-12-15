@@ -1,0 +1,41 @@
+{
+  "pilot": "E2",
+  "date": "2026-12-12",
+  "status": "pilot_bukan_final",
+  "note": "jarak aktual=median_mm/1000; setup statis ganjal; malam? cek pencahayaan; 0p90m sigma tidak monoton vs 0p70m",
+  "rows": [
+    {
+      "folder": "datar_0p50m_191159",
+      "label_m": 0.5,
+      "distance_m_meta": 0.5,
+      "median_mm": 551.0,
+      "valid_ratio": 0.8252419704861111,
+      "std_median_mm": 5.0979084968566895,
+      "fx": 981.8876342773438,
+      "frames": 30,
+      "timestamp": "2026-12-12T19:13:22"
+    },
+    {
+      "folder": "datar_0p70m_190602",
+      "label_m": 0.7,
+      "distance_m_meta": 0.7,
+      "median_mm": 730.0,
+      "valid_ratio": 0.8531130642361111,
+      "std_median_mm": 11.280909538269043,
+      "fx": 981.8876342773438,
+      "frames": 30,
+      "timestamp": "2026-12-12T19:07:42"
+    },
+    {
+      "folder": "datar_0p90m_191130",
+      "label_m": 0.9,
+      "distance_m_meta": 0.9,
+      "median_mm": 892.0,
+      "valid_ratio": 0.8758734809027777,
+      "std_median_mm": 10.306595802307129,
+      "fx": 981.8876342773438,
+      "frames": 30,
+      "timestamp": "2026-12-12T19:11:54"
+    }
+  ]
+}

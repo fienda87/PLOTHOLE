@@ -87,3 +87,11 @@ Aturan D2 gagal jika tidak ada preset yang lolos; konsekuensinya ditulis di Bab 
 - `data/e2_n_frames.json`
 - `data/e2_preset.json`
 - `predictions/` catatan tanggal run + commit
+
+
+## Adendum 2026-12-09 (setelah review)
+
+- E3 dipecah: E3a sintetis untuk c, voxel, t_hole, aturan sel kosong; E3b frame tersimpan untuk tau dan lebar cincin.
+- Seed 30 adalah seed RANSAC, bukan derau sensor.
+- Anggaran galat total 20% (GT 7%, geometri 7%, agregasi 6%).
+- Jumlah konfigurasi dan total run dibekukan setelah E2 menentukan level t_hole.

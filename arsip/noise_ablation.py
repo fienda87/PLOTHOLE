@@ -21,7 +21,7 @@ A, H = 0.05, 0.04
 T_HOLE = 0.005
 
 
-def geom(seed, noise):
+def geom(seed, noise, noise_mode="z2", z0=0.7):
     rng = np.random.default_rng(seed)
     _, R = P.spheroidal_cap(A, H)
     r = A * np.sqrt(rng.random(12000))
@@ -34,7 +34,7 @@ def geom(seed, noise):
     xy = xy[np.hypot(xy[:, 0], xy[:, 1]) > A]
     road = np.column_stack([xy, np.zeros(len(xy))])
     pts = np.vstack([road, bowl])
-    return pts + rng.normal(0, noise, pts.shape)
+    return P.add_sensor_noise(pts, noise, seed + 100000, mode=noise_mode, cam_origin=(0, 0, z0), z0=z0)
 
 
 def true_depth(x, y):

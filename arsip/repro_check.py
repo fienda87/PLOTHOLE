@@ -2,6 +2,12 @@
 from __future__ import annotations
 
 import csv
+import os
+import sys
+
+# Skrip ini di arsip/ tetapi mengimpor fill_test (sesama arsip) dan pothole (root).
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [_HERE, os.path.dirname(_HERE)]
 
 import fill_test
 

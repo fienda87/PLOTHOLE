@@ -30,7 +30,7 @@ T_HOLE = 0.005
 N_SEED = 30
 
 
-def cap_pts(a, h, noise, seed):
+def cap_pts(a, h, noise, seed, noise_mode="z2", z0=0.7):
     rng = np.random.default_rng(seed)
     _, R = P.spheroidal_cap(a, h)
     n = 12000
@@ -44,7 +44,7 @@ def cap_pts(a, h, noise, seed):
     xy = xy[np.hypot(xy[:, 0], xy[:, 1]) > a]
     road = np.column_stack([xy, np.zeros(len(xy))])
     pts = np.vstack([road, bowl])
-    return pts + rng.normal(0, noise, pts.shape)
+    return P.add_sensor_noise(pts, noise, seed + 100000, mode=noise_mode, cam_origin=(0, 0, z0), z0=z0)
 
 
 def analytic(a, h, x, y):

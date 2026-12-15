@@ -1,8 +1,8 @@
 """Akuisisi OAK-D Lite: simpan depth mentah + median + intrinsics + .ply.
 
-Status: **S2 — belum pernah dijalankan pada perangkat.** Semua nama API DepthAI v3
-di bawah harus diverifikasi ulang saat kamera tersambung; jangan menganggapnya benar
-hanya karena kode ini ada.
+Status: **S2 — sudah jalan pada perangkat 14 Des 2026** (6 sesi E2, 3 sah 3
+ditandai `invalid`). Gerbang mutu `quality_gate()` menolak sesi dengan *drift* di atas
+`max(3 sigma, 5 mm)`.
 
 OAK-D Lite = stereo **pasif** (tanpa dot projector / IR). Tidak ada opsi IR on/off.
 Konfigurasi stereo dibekukan di `config/acquisition-2026-12-03.json` dan disalin ke

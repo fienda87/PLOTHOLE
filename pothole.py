@@ -61,6 +61,27 @@ def project_to_depth(pts, fx, fy, cx, cy, shape):
 
 
 # ---------------------------------------------------------------- pra-proses
+def add_sensor_noise(pts, sigma, seed, *, mode="xyz", cam_origin=(0.0, 0.0, 0.7), z0=0.7):
+    """Derau sintetis.
+
+    mode="xyz": i.i.d. Gaussian pada XYZ (legacy).
+    mode="z2":  derau kedalaman sebanding z^2 (Persamaan 2.3) sepanjang sumbu Z.
+                sigma = simpangan baku pada jarak z0; std(z)=sigma*(z/z0)^2.
+                z adalah jarak titik ke kamera sepanjang sumbu pandang.
+    """
+    rng = np.random.default_rng(seed)
+    if mode == "xyz":
+        return pts + rng.normal(0, sigma, pts.shape)
+    if mode == "z2":
+        cam = np.asarray(cam_origin, float)
+        z = np.clip(cam[2] - pts[:, 2], 1e-6, None)  # jarak kamera -> titik
+        std = float(sigma) * (z / float(z0)) ** 2
+        out = pts.copy()
+        out[:, 2] = out[:, 2] + rng.normal(0.0, std)
+        return out
+    raise ValueError(f"mode derau tidak dikenal: {mode}")
+
+
 def preprocess(pts, voxel, sor_k, sor_std):
     """SOR + voxel downsample. Numpy/scipy saja supaya reproducible tanpa Open3D."""
     pts = np.asarray(pts, dtype=np.float64)
@@ -389,7 +410,7 @@ def spheroidal_cap(a, h):
     return np.pi * h * h * (3 * R - h) / 3, R
 
 
-def synth_pothole(a=0.05, h=0.04, noise=0.001, n_road=60000, seed=0):
+def synth_pothole(a=0.05, h=0.04, noise=0.001, n_road=60000, seed=0, noise_mode="xyz", z0=0.7, cam_origin=(0.0, 0.0, 0.7)):
     """Titik jalan planar + tutup bola (cekung ke bawah), noise Gaussian."""
     rng = np.random.default_rng(seed)
     _, R = spheroidal_cap(a, h)
@@ -404,7 +425,7 @@ def synth_pothole(a=0.05, h=0.04, noise=0.001, n_road=60000, seed=0):
     d = np.hypot(road[:, 0], road[:, 1])
     road = road[d > a]  # jalan utuh saja (tepi lubang tajam seperti aspal pecah)
     pts = np.vstack([road, bowl])
-    return pts + rng.normal(0, noise, pts.shape)
+    return add_sensor_noise(pts, noise, seed + 100000, mode=noise_mode, cam_origin=cam_origin, z0=z0)
 
 
 def selftest():

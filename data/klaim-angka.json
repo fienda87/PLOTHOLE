@@ -2,41 +2,401 @@
   "catatan": "Daftar angka yang boleh muncul di naskah Bab III. Setiap entri wajib punya sumber. Angka yang tidak ada di sini akan ditolak check_angka.py.",
   "versi": "2026-12-09",
   "angka": [
-    {"nilai": 640, "satuan": "px", "kelas": "sumber", "sumber": "config/acquisition-2026-12-03.json stereo_size"},
-    {"nilai": 480, "satuan": "px", "kelas": "sumber", "sumber": "config/acquisition-2026-12-03.json stereo_size"},
-    {"nilai": 75, "satuan": "mm", "kelas": "sumber", "sumber": "spesifikasi OAK-D Lite (dokumentasi Luxonis, bukan PDF)"},
-    {"nilai": 73, "satuan": "derajat", "kelas": "sumber", "sumber": "spesifikasi OAK-D Lite FOV horizontal (dokumentasi Luxonis)"},
-    {"nilai": 432, "satuan": "px", "kelas": "turunun", "sumber": "f=(640/2)/tan(73/2)"},
-    {"nilai": 7.7, "satuan": "mm", "kelas": "turunun", "sumber": "z^2/(f*B), z=0,5 m, dd=1 px"},
-    {"nilai": 15.1, "satuan": "mm", "kelas": "turunun", "sumber": "z^2/(f*B), z=0,7 m, dd=1 px"},
-    {"nilai": 30.9, "satuan": "mm", "kelas": "turunun", "sumber": "z^2/(f*B), z=1,0 m, dd=1 px"},
-    {"nilai": 15, "satuan": "fps", "kelas": "sumber", "sumber": "config/acquisition-2026-12-03.json fps"},
-    {"nilai": 2.0, "satuan": "s", "kelas": "sumber", "sumber": "config/acquisition-2026-12-03.json settle_s"},
-    {"nilai": 2, "satuan": "mm", "kelas": "sumber", "sumber": "baseline B0 voxel & cell; commit b5ce9fa"},
-    {"nilai": 5, "satuan": "mm", "kelas": "sumber", "sumber": "baseline B0 tau & t_hole; commit b5ce9fa"},
-    {"nilai": 20, "satuan": "tetangga", "kelas": "sumber", "sumber": "SOR k=20; pothole.py"},
-    {"nilai": 0.7, "satuan": "m", "kelas": "desain", "sumber": "jendela utama E2; outline v5 3.3.1"},
-    {"nilai": 0.85, "satuan": "m", "kelas": "desain", "sumber": "jendela utama E2; outline v5 3.3.1"},
-    {"nilai": 1.0, "satuan": "m", "kelas": "desain", "sumber": "batas atas jendela E2; outline v5 3.3.1"},
-    {"nilai": 0.5, "satuan": "m", "kelas": "desain", "sumber": "config 0,5 m terpisah (extended disparity)"},
-    {"nilai": 29, "satuan": "konfigurasi", "kelas": "desain", "sumber": "17 OFAT + 12 interaksi; outline v5 3.3.7"},
-    {"nilai": 17, "satuan": "konfigurasi", "kelas": "desain", "sumber": "OFAT; outline v5 3.3.7"},
-    {"nilai": 12, "satuan": "konfigurasi", "kelas": "desain", "sumber": "interaksi c x t_hole; outline v5 3.3.7"},
-    {"nilai": 30, "satuan": "seed", "kelas": "desain", "sumber": "desain E3; outline v5 3.3.7"},
-    {"nilai": 3, "satuan": "kedalaman", "kelas": "desain", "sumber": "kedalaman 10/20/40 mm; outline v5 3.3.7"},
-    {"nilai": 2610, "satuan": "run", "kelas": "turunun", "sumber": "29 x 30 x 3"},
-    {"nilai": 10, "satuan": "mm", "kelas": "desain", "sumber": "kedalaman E3; outline v5 3.3.7"},
-    {"nilai": 40, "satuan": "mm", "kelas": "desain", "sumber": "kedalaman E3; outline v5 3.3.7"},
-    {"nilai": 30, "satuan": "persen", "kelas": "desain", "sumber": "laju gagal |error|>30%; outline v5 3.3.5"},
-    {"nilai": 5, "satuan": "persen", "kelas": "desain", "sumber": "CV/bias validasi cetakan; outline v5 3.3.9"},
-    {"nilai": 6, "satuan": "faktor", "kelas": "desain", "sumber": "h_bar >= 6 t_hole; outline v5 3.3.8"},
-    {"nilai": 10, "satuan": "lubang", "kelas": "desain", "sumber": "target E4; outline v5 3.3.11"},
-    {"nilai": 4, "satuan": "ruas", "kelas": "desain", "sumber": "sensus 3-4 ruas; outline v5 3.3.11"},
-    {"nilai": 95, "satuan": "persen", "kelas": "desain", "sumber": "bootstrap CI; outline v5 3.3.5"},
-    {"nilai": 15, "satuan": "persen", "kelas": "desain", "sumber": "anggaran galat volume tingkat A; outline v5 3.3.8"},
-    {"nilai": 20, "satuan": "mm", "kelas": "desain", "sumber": "kedalaman rata-rata acuan h_bar; outline v5 3.3.8"},
-    {"nilai": 2.5, "satuan": "persen", "kelas": "turunun", "sumber": "0,5 mm / 20 mm x 100"},
-    {"nilai": 0.5, "satuan": "mm", "kelas": "usulan", "sumber": "ambang galat baku median N & bias preset; belum disetujui"},
-    {"nilai": 0.9, "satuan": "rasio", "kelas": "usulan", "sumber": "ambang valid_ratio preset; belum disetujui"}
+    {
+      "nilai": 640,
+      "satuan": "px",
+      "kelas": "sumber",
+      "sumber": "config/acquisition-2026-12-03.json stereo_size"
+    },
+    {
+      "nilai": 480,
+      "satuan": "px",
+      "kelas": "sumber",
+      "sumber": "config/acquisition-2026-12-03.json stereo_size"
+    },
+    {
+      "nilai": 75,
+      "satuan": "mm",
+      "kelas": "sumber",
+      "sumber": "spesifikasi OAK-D Lite (dokumentasi Luxonis, bukan PDF)"
+    },
+    {
+      "nilai": 73,
+      "satuan": "derajat",
+      "kelas": "sumber",
+      "sumber": "spesifikasi OAK-D Lite FOV horizontal (dokumentasi Luxonis)"
+    },
+    {
+      "nilai": 432,
+      "satuan": "px",
+      "kelas": "turunun",
+      "sumber": "f=(640/2)/tan(73/2)"
+    },
+    {
+      "nilai": 7.7,
+      "satuan": "mm",
+      "kelas": "turunun",
+      "sumber": "z^2/(f*B), z=0,5 m, dd=1 px"
+    },
+    {
+      "nilai": 15.1,
+      "satuan": "mm",
+      "kelas": "turunun",
+      "sumber": "z^2/(f*B), z=0,7 m, dd=1 px"
+    },
+    {
+      "nilai": 30.9,
+      "satuan": "mm",
+      "kelas": "turunun",
+      "sumber": "z^2/(f*B), z=1,0 m, dd=1 px"
+    },
+    {
+      "nilai": 15,
+      "satuan": "fps",
+      "kelas": "sumber",
+      "sumber": "config/acquisition-2026-12-03.json fps"
+    },
+    {
+      "nilai": 2.0,
+      "satuan": "s",
+      "kelas": "sumber",
+      "sumber": "config/acquisition-2026-12-03.json settle_s"
+    },
+    {
+      "nilai": 2,
+      "satuan": "mm",
+      "kelas": "sumber",
+      "sumber": "baseline B0 voxel & cell; commit b5ce9fa"
+    },
+    {
+      "nilai": 5,
+      "satuan": "mm",
+      "kelas": "sumber",
+      "sumber": "baseline B0 tau & t_hole; commit b5ce9fa"
+    },
+    {
+      "nilai": 20,
+      "satuan": "tetangga",
+      "kelas": "sumber",
+      "sumber": "SOR k=20; pothole.py"
+    },
+    {
+      "nilai": 0.7,
+      "satuan": "m",
+      "kelas": "desain",
+      "sumber": "jendela utama E2; outline v5 3.3.1"
+    },
+    {
+      "nilai": 0.85,
+      "satuan": "m",
+      "kelas": "desain",
+      "sumber": "jendela utama E2; outline v5 3.3.1"
+    },
+    {
+      "nilai": 1.0,
+      "satuan": "m",
+      "kelas": "desain",
+      "sumber": "batas atas jendela E2; outline v5 3.3.1"
+    },
+    {
+      "nilai": 0.5,
+      "satuan": "m",
+      "kelas": "desain",
+      "sumber": "config 0,5 m terpisah (extended disparity)"
+    },
+    {
+      "nilai": 29,
+      "satuan": "konfigurasi",
+      "kelas": "desain",
+      "sumber": "17 OFAT + 12 interaksi; outline v5 3.3.7"
+    },
+    {
+      "nilai": 17,
+      "satuan": "konfigurasi",
+      "kelas": "desain",
+      "sumber": "OFAT; outline v5 3.3.7"
+    },
+    {
+      "nilai": 12,
+      "satuan": "konfigurasi",
+      "kelas": "desain",
+      "sumber": "interaksi c x t_hole; outline v5 3.3.7"
+    },
+    {
+      "nilai": 30,
+      "satuan": "seed",
+      "kelas": "desain",
+      "sumber": "desain E3; outline v5 3.3.7"
+    },
+    {
+      "nilai": 3,
+      "satuan": "kedalaman",
+      "kelas": "desain",
+      "sumber": "kedalaman 10/20/40 mm; outline v5 3.3.7"
+    },
+    {
+      "nilai": 2610,
+      "satuan": "run",
+      "kelas": "turunun",
+      "sumber": "29 x 30 x 3"
+    },
+    {
+      "nilai": 10,
+      "satuan": "mm",
+      "kelas": "desain",
+      "sumber": "kedalaman E3; outline v5 3.3.7"
+    },
+    {
+      "nilai": 40,
+      "satuan": "mm",
+      "kelas": "desain",
+      "sumber": "kedalaman E3; outline v5 3.3.7"
+    },
+    {
+      "nilai": 30,
+      "satuan": "persen",
+      "kelas": "desain",
+      "sumber": "laju gagal |error|>30%; outline v5 3.3.5"
+    },
+    {
+      "nilai": 5,
+      "satuan": "persen",
+      "kelas": "desain",
+      "sumber": "CV/bias validasi cetakan; outline v5 3.3.9"
+    },
+    {
+      "nilai": 6,
+      "satuan": "faktor",
+      "kelas": "desain",
+      "sumber": "h_bar >= 6 t_hole; outline v5 3.3.8"
+    },
+    {
+      "nilai": 10,
+      "satuan": "lubang",
+      "kelas": "desain",
+      "sumber": "target E4; outline v5 3.3.11"
+    },
+    {
+      "nilai": 4,
+      "satuan": "ruas",
+      "kelas": "desain",
+      "sumber": "sensus 3-4 ruas; outline v5 3.3.11"
+    },
+    {
+      "nilai": 95,
+      "satuan": "persen",
+      "kelas": "desain",
+      "sumber": "bootstrap CI; outline v5 3.3.5"
+    },
+    {
+      "nilai": 15,
+      "satuan": "persen",
+      "kelas": "desain",
+      "sumber": "anggaran galat volume tingkat A; outline v5 3.3.8"
+    },
+    {
+      "nilai": 20,
+      "satuan": "mm",
+      "kelas": "desain",
+      "sumber": "kedalaman rata-rata acuan h_bar; outline v5 3.3.8"
+    },
+    {
+      "nilai": 2.5,
+      "satuan": "persen",
+      "kelas": "turunun",
+      "sumber": "0,5 mm / 20 mm x 100"
+    },
+    {
+      "nilai": 1,
+      "satuan": "pekan",
+      "kelas": "desain",
+      "sumber": "penomoran pekan jadwal; outline v5 3.5"
+    },
+    {
+      "nilai": 625,
+      "satuan": "kombinasi",
+      "kelas": "turunun",
+      "sumber": "4 parameter x 5 level"
+    },
+    {
+      "nilai": 50,
+      "satuan": "persen",
+      "kelas": "desain",
+      "sumber": "batas galat maksimum tingkat B; outline v5 3.3.8"
+    },
+    {
+      "nilai": 25,
+      "satuan": "persen",
+      "kelas": "desain",
+      "sumber": "laju gagal maksimum tingkat B; outline v5 3.3.8"
+    },
+    {
+      "nilai": 60,
+      "satuan": "persen",
+      "kelas": "desain",
+      "sumber": "cakupan minimal QC lapangan; outline v5 3.3.10"
+    },
+    {
+      "nilai": 8,
+      "satuan": "sektor",
+      "kelas": "desain",
+      "sumber": "plane_sector_sd; outline v5 3.3.10"
+    },
+    {
+      "nilai": 2000,
+      "satuan": "iterasi",
+      "kelas": "sumber",
+      "sumber": "ransac_iters; data/run_meta.json"
+    },
+    {
+      "nilai": 0,
+      "satuan": "seed",
+      "kelas": "sumber",
+      "sumber": "ransac_seed baseline; data/run_meta.json"
+    },
+    {
+      "nilai": 0.5,
+      "satuan": "mm",
+      "kelas": "usulan",
+      "sumber": "ambang galat baku median N & bias preset; belum disetujui"
+    },
+    {
+      "nilai": 0.9,
+      "satuan": "rasio",
+      "kelas": "usulan",
+      "sumber": "ambang valid_ratio preset; belum disetujui"
+    },
+    {
+      "nilai": 1.2,
+      "satuan": "mm",
+      "kelas": "turunun",
+      "sumber": "jejak piksel 0,5 m; z/f dengan f=432"
+    },
+    {
+      "nilai": 1.6,
+      "satuan": "mm",
+      "kelas": "turunun",
+      "sumber": "jejak piksel 0,7 m; z/f dengan f=432"
+    },
+    {
+      "nilai": 2.3,
+      "satuan": "mm",
+      "kelas": "turunun",
+      "sumber": "jejak piksel 1,0 m; z/f dengan f=432"
+    },
+    {
+      "nilai": 7,
+      "satuan": "persen",
+      "kelas": "desain",
+      "sumber": "anggaran GT; RSS 5% CV dan 5% bias"
+    },
+    {
+      "nilai": 6,
+      "satuan": "persen",
+      "kelas": "desain",
+      "sumber": "anggaran agregasi volume; total 20%"
+    },
+    {
+      "nilai": 90,
+      "satuan": "persentil",
+      "kelas": "desain",
+      "sumber": "batas P90 tingkat klaim A/B; outline v5"
+    },
+    {
+      "nilai": 12.53,
+      "satuan": "persen",
+      "kelas": "sitasi",
+      "sumber": "Wang dkk. 2025, galat kedalaman ZED 2i"
+    },
+    {
+      "nilai": 18.19,
+      "satuan": "persen",
+      "kelas": "sitasi",
+      "sumber": "Wang dkk. 2025, galat luas ZED 2i"
+    },
+    {
+      "nilai": 3.61,
+      "satuan": "persen",
+      "kelas": "sitasi",
+      "sumber": "Sun dkk. 2025, galat volume Azure Kinect"
+    },
+    {
+      "nilai": 5.3,
+      "satuan": "persen",
+      "kelas": "sitasi",
+      "sumber": "Ahmed dkk. 2022, batas bawah galat kedalaman"
+    },
+    {
+      "nilai": 26.6,
+      "satuan": "persen",
+      "kelas": "sitasi",
+      "sumber": "Ahmed dkk. 2022, batas atas galat kedalaman"
+    },
+    {
+      "nilai": 93.44,
+      "satuan": "persen",
+      "kelas": "sitasi",
+      "sumber": "Wang dkk. 2023, akurasi segmentasi"
+    },
+    {
+      "nilai": 92.58,
+      "satuan": "persen",
+      "kelas": "sitasi",
+      "sumber": "Wang dkk. 2023, F1"
+    },
+    {
+      "nilai": 150.0,
+      "satuan": "ppsm",
+      "kelas": "sitasi",
+      "sumber": "Faisal dan Gargoum 2025, ambang kerapatan titik"
+    },
+    {
+      "nilai": 5.94,
+      "satuan": "mm",
+      "kelas": "sitasi",
+      "sumber": "Roman-Garay dkk. 2025, galat kedalaman"
+    },
+    {
+      "nilai": 93.7,
+      "satuan": "persen",
+      "kelas": "sitasi",
+      "sumber": "Yurdakul dan Taşdemir 2025, presisi"
+    },
+    {
+      "nilai": 93.8,
+      "satuan": "persen",
+      "kelas": "sitasi",
+      "sumber": "Yurdakul dan Taşdemir 2025, mAP50"
+    },
+    {
+      "nilai": 0.284,
+      "satuan": "m3",
+      "kelas": "sitasi",
+      "sumber": "Panggabean dan Kitazono 2026, volume"
+    },
+    {
+      "nilai": 78.45,
+      "satuan": "persen",
+      "kelas": "sitasi",
+      "sumber": "Cheng dkk. 2026, mIoU"
+    },
+    {
+      "nilai": 9,
+      "satuan": "edisi",
+      "kelas": "sitasi",
+      "sumber": "ASTM C29/C29M-09"
+    },
+    {
+      "nilai": 94.45,
+      "satuan": "%",
+      "kelas": "sitasi",
+      "sumber": "Sun dkk. (2025), akurasi rata-rata terbaik pada jarak 90 cm (sun2025.pdf, hlm. 12952)"
+    },
+    {
+      "nilai": 190,
+      "satuan": "cm",
+      "kelas": "sitasi",
+      "sumber": "Sun dkk. (2025), rentang jarak uji 30-190 cm (sun2025.pdf)"
+    }
   ]
 }

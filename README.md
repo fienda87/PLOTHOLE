@@ -3,12 +3,33 @@
 Pipeline estimasi dimensi & volume lubang jalan dari point cloud OAK-D Lite.
 Angka acuan: **evaluasi akurasi** (dimensi + volume) dan **sensitivitas parameter** (OFAT).
 
+## Struktur
+
+| Folder | Isi |
+|---|---|
+| root | inti yang dipakai naskah: `pothole.py`, `capture.py`, `app.py`, `e2_*.py`, `e3_cell_thole.py`, `scale_calib.py`, `viz_pipeline.py`, `figures.py`, `check_angka.py`, `provenance.py` |
+| `arsip/` | eksperimen awal B0/E1 dan uji bias (lihat `arsip/README.md`) |
+| `alat/` | utilitas kamera: `preview.py`, `viewer_feed.py` |
+| `data/` | data uji sintetis, CSV hasil, dan folder capture per sesi |
+| `config/` | konfigurasi akuisisi beku |
+| `predictions/` | pra-registrasi tertulis sebelum eksperimen dijalankan |
+| `figures/` | gambar hasil `figures.py` |
+
 ## Isi
 | File | Fungsi |
 |---|---|
 | `pothole.py` | pipeline: depth→cloud→SOR→voxel→RANSAC (2 pass)→ROI→OBB 2D→grid integration→metrik; + selftest + sweep OFAT |
-| `capture.py` | akuisisi OAK-D Lite: N frame, median depth, K, std map, .ply |
-| `fill_test.py` | uji bias aturan sel kosong (R1 exclude vs R2 nearest fill), GT kedalaman analitik |
+| `capture.py` | akuisisi OAK-D Lite: N frame, median depth, K, std map, .ply, gerbang mutu `quality_gate()` |
+| `app.py` | antarmuka *offline* (PySide6): preview RGB/depth/3D, rekam, indikator siap |
+| `e2_sigma.py` | sigma_eff per ukuran sel dari `depth_frames.npy` |
+| `e2_check.py` | gerbang lintas-sesi: sigma wajib naik monoton, sigma_d 0,25–1,5 px |
+| `e2_mark_status.py` | tandai status tiap folder run E2 di `meta.json` |
+| `e3_cell_thole.py` | E3a: sensitivitas sel × `t_hole` pada lubang sintetis |
+| `scale_calib.py` | kalibrasi skala E2: jarak 3D dua titik vs panjang fisik |
+| `viz_pipeline.py` | visualisasi per tahap pipeline untuk satu folder capture |
+| `figures.py` | gambar E3 dari CSV → `figures/*.png` + `captions.json` |
+| `check_angka.py` | cek angka draf naskah terhadap `data/klaim-angka.json` |
+| `provenance.py` | commit, hash skrip, status working tree |
 | `data/` | data uji sintetis + CSV hasil sweep |
 
 ## Jalankan
@@ -35,7 +56,7 @@ Akuisisi: `python capture.py --out data/lubang01 --frames 30 --distance 1.0`
 - **Diagnostik wajib lapor**: `plane_rms`, `contamin` (fraksi inlier bidang di footprint lubang, target <5%), `coverage`.
 
 ## Hasil awal pada data sintetis (bukan hasil penelitian)
-`python fill_test.py` → 36 run (voxel 2/5/10 × cell 1/2/5/10 × data penuh/½ hilang/tengah hilang):
+`python -m arsip.fill_test` → 36 run (voxel 2/5/10 × cell 1/2/5/10 × data penuh/½ hilang/tengah hilang):
 
 | aturan | maks \|error\| | median \|error\| |
 |---|---|---|
@@ -55,6 +76,9 @@ Bias R2 per sel membesar dengan ukuran sel: 0,3 mm (cell 1 mm) → 4,2 mm (cell 
 Implikasi sementara: **volume tahan terhadap perubahan parameter pada data bersih; dimensi dan coverage tidak.** Threshold RANSAC tidak berpengaruh pada bidang sintetis yang benar-benar rata → wajib diuji di data lapangan.
 
 ## Belum
-- `capture.py` belum pernah dijalankan pada perangkat. OAK-D Lite = stereo pasif (tanpa IR), konfigurasi dibekukan di `config/acquisition-2026-12-03.json` (0,7–1,0 m) dan `config/acquisition-2026-12-03-05m-extended.json` (0,5 m, extended disparity); verifikasi API DepthAI v3 saat kamera tersambung.
+- `capture.py` **sudah jalan pada perangkat** (14 Des 2026, 6 sesi E2: 3 sah, 3 ditandai `invalid`). Konfigurasi dibekukan di `config/acquisition-2026-12-03.json` (0,7–1,0 m) dan `config/acquisition-2026-12-03-05m-extended.json` (0,5 m, extended disparity).
+- E2 final: sesi 0,5 m wajib memakai config *extended*, dan semua sesi harus tripod dengan jarak diukur sepanjang sumbu optik.
+- Uji asap `pothole.py` pada data nyata (folder E2 sah) — belum pernah dijalankan.
+- `app.py` diuji pada data tersimpan sebelum E4 (janji 3.3.3).
 - E2 (σ_eff per jarak, skala, coverage di aspal) — prioritas tertinggi.
 - GT pasir/air dan validasi cetakan; protokol survei; baseline lapangan `B_field`.
