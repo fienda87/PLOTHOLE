@@ -40,10 +40,57 @@ RIGHT = dai.CameraBoardSocket.CAM_C
 
 DEFAULT_CONFIG = os.path.join("config", "acquisition-2026-12-03.json")
 
+# Gerbang mutu, dikalibrasi dari E2 2026-12-14 (6 run).
+# Drift sah: 0-15 mm (sebanding derau 1,6-5,4 mm). Drift rusak: 159 mm.
+# Aturan: tolak bila |drift| > max(3*sigma, DRIFT_FLOOR_MM). Skala-relatif,
+# supaya tidak ikut membesar saat jarak bertambah (sigma ~ z^2).
+DRIFT_SIGMA_FACTOR = 3.0
+DRIFT_FLOOR_MM = 5.0
+TILT_WARN_DEG = 8.0    # kemiringan sumbu optik terhadap bidang; catat, bukan tolak
+
 
 def load_config(path):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+def quality_gate(stack_mm, K):
+    """Drift kamera dan kemiringan bidang. Mengembalikan dict untuk meta.json.
+
+    drift_mm  = median pusat frame terakhir - pertama (tanda: + berarti menjauh).
+    sigma_mm  = simpangan baku antar-frame piksel pusat; pembanding drift.
+    tilt_deg  = sudut sumbu optik terhadap bidang hasil regresi linear.
+    distance_axis_m = jarak kamera-bidang pada sumbu optik (bukan tape diagonal).
+    """
+    n, h, w = stack_mm.shape
+    cy, cx = h // 2, w // 2
+    s = min(120, h // 4, w // 4)
+    central = stack_mm[:, cy - s:cy + s, cx - s:cx + s]
+    per_frame = np.array([np.nanmedian(f) for f in central], dtype=np.float64)
+    drift = float(per_frame[-1] - per_frame[0])
+    sigma = float(np.nanmedian(np.nanstd(central, axis=0)))
+
+    med = np.nanmedian(stack_mm, axis=0)
+    fx, fy, cx0, cy0 = float(K[0][0]), float(K[1][1]), float(K[0][2]), float(K[1][2])
+    vv, uu = np.mgrid[0:h, 0:w]
+    ok = np.isfinite(med) & (med > 200) & (med < 2500)
+    sel = np.zeros_like(ok)
+    sel[cy - 260:cy + 260, cx - 400:cx + 400] = True
+    m = ok & sel
+    tilt, dist_axis = float("nan"), float("nan")
+    if m.sum() > 1000:
+        x = (uu - cx0) * med / fx
+        y = (vv - cy0) * med / fy
+        A = np.c_[x[m], y[m], np.ones(int(m.sum()))]
+        coef, *_ = np.linalg.lstsq(A, med[m], rcond=None)
+        tilt = float(np.degrees(np.arctan(np.hypot(coef[0], coef[1]))))
+        dist_axis = float(coef[2]) / 1000.0
+
+    return dict(drift_mm=round(drift, 2), sigma_mm=round(sigma, 3),
+                tilt_deg=round(tilt, 2), distance_axis_m=round(dist_axis, 4),
+                drift_limit_mm=round(max(DRIFT_SIGMA_FACTOR * sigma, DRIFT_FLOOR_MM), 2),
+                drift_ok=abs(drift) <= max(DRIFT_SIGMA_FACTOR * sigma, DRIFT_FLOOR_MM),
+                tilt_warn=tilt > TILT_WARN_DEG)
 
 
 def build_pipeline(cfg):
@@ -83,6 +130,8 @@ def main():
     ap.add_argument("--distance", type=float, help="jarak kamera-lubang (m), catat manual")
     ap.add_argument("--config", default=DEFAULT_CONFIG)
     ap.add_argument("--note", default="")
+    ap.add_argument("--force", action="store_true",
+                    help="simpan juga bila gerbang drift gagal")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
 
@@ -116,6 +165,17 @@ def main():
     mm[mm == 0] = np.nan
     med = np.nanmedian(mm, axis=0)
     std = np.nanstd(mm, axis=0)
+    qual = quality_gate(mm, np.array(K))
+
+    if not qual["drift_ok"] and not a.force:
+        raise SystemExit(
+            f"gerbang drift GAGAL: {qual['drift_mm']} mm > batas "
+            f"{qual['drift_limit_mm']} mm. Kamera bergerak. Pasang tripod, ulangi. "
+            f"Pakai --force bila sengaja disimpan."
+        )
+    if qual["tilt_warn"]:
+        print(f"[warn] kemiringan {qual['tilt_deg']} derajat > {TILT_WARN_DEG}; "
+              f"jarak label akan meleset dari jarak sumbu optik")
 
     np.save(os.path.join(a.out, "depth_frames.npy"), stack)
     np.save(os.path.join(a.out, "depth_median.npy"), med / 1000.0)
@@ -143,7 +203,8 @@ def main():
                 depth_median_mm=float(np.nanmedian(med)),
                 std_median_mm=float(np.nanmedian(std)),
                 git_commit=commit,
-                timestamp=datetime.now().isoformat(timespec="seconds"))
+                timestamp=datetime.now().isoformat(timespec="seconds"),
+                **qual)
     with open(os.path.join(a.out, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
 
