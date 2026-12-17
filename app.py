@@ -409,7 +409,7 @@ class Main(QtWidgets.QMainWindow):
             c = pts.mean(axis=0)
             p3 = (pts - c).astype(np.float32)
             z = p3[:, 2]
-            zn = (z - z.min()) / (max(float(z.ptp()), 1e-6))
+            zn = (z - z.min()) / (max(float(np.ptp(z)), 1e-6))
             colors = np.empty((len(p3), 4), dtype=np.float32)
             colors[:, 0] = zn
             colors[:, 1] = 0.6
