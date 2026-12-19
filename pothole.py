@@ -49,6 +49,30 @@ def pointcloud_from_depth(depth_m, fx, fy, cx, cy, max_range=3.0, min_range=0.1)
     return np.column_stack([x, y, z])
 
 
+def crop_working_range(depth_m, lo=0.90, hi=1.10, trim=0.03):
+    """Batasi depth map ke +-10% jarak median dan buang 3% tepi frame.
+
+    Kolom tepi OAK sering berisi kedalaman jauh/tak valid yang menyambung ROI
+    ke seluruh raster; piksel di luar rentang kerja juga memperlebar bidang.
+    ponytail: fraksi tetap; ganti dengan ROI manual bila jarak kerja bervariasi.
+    """
+    d = np.array(depth_m, float)
+    valid = np.isfinite(d) & (d > 0.05)
+    if not valid.any():
+        return d
+    zm = float(np.median(d[valid]))
+    d[~(valid & (d >= lo * zm) & (d <= hi * zm))] = 0.0
+    h, w = d.shape
+    tr, tc = int(round(trim * h)), int(round(trim * w))
+    if tr:
+        d[:tr, :] = 0.0
+        d[-tr:, :] = 0.0
+    if tc:
+        d[:, :tc] = 0.0
+        d[:, -tc:] = 0.0
+    return d
+
+
 def project_to_depth(pts, fx, fy, cx, cy, shape):
     """Kebalikan pointcloud_from_depth; untuk uji round-trip intrinsics."""
     h, w = shape

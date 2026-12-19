@@ -11,6 +11,7 @@ import os
 import subprocess
 import time
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 import cv2
@@ -22,7 +23,7 @@ import pyqtgraph as pg
 import pyqtgraph.opengl as gl
 
 from capture import DEFAULT_CONFIG, RGB, build_pipeline, load_config
-from pothole import pointcloud_from_depth
+from pothole import fit_plane_ransac, pointcloud_from_depth
 
 PIXELS = [1, 2, 4, 8, 16, 32]
 
@@ -80,11 +81,20 @@ def save_capture(out: str, frames: list[np.ndarray], rgb, K: np.ndarray, cfg: di
         json.dump(meta, f, indent=2)
     pts = pointcloud_from_depth(med / 1000.0, meta["fx"], meta["fy"], meta["cx"], meta["cy"])
     if len(pts) > 100:
-        import open3d as o3d
-        pc = o3d.geometry.PointCloud()
-        pc.points = o3d.utility.Vector3dVector(pts)
-        o3d.io.write_point_cloud(os.path.join(out, "cloud.ply"), pc)
+        write_ply(os.path.join(out, "cloud.ply"), pts)
     return meta
+
+
+def write_ply(path: str, pts: np.ndarray) -> None:
+    """PLY biner float32 x y z tanpa open3d (hemat ~4 s impor tiap rekam)."""
+    pts = np.asarray(pts, "<f4")
+    hdr = ("ply\nformat binary_little_endian 1.0\n"
+           f"element vertex {len(pts)}\n"
+           "property float x\nproperty float y\nproperty float z\n"
+           "end_header\n").encode("ascii")
+    with open(path, "wb") as f:
+        f.write(hdr)
+        f.write(pts.tobytes())
 
 
 class Worker(QtCore.QThread):
@@ -98,6 +108,22 @@ class Worker(QtCore.QThread):
         self.cfg = cfg
         self._stop = False
         self._rec = None  # (out, n, distance, note)
+        self._pool = ThreadPoolExecutor(max_workers=1)  # simpan tidak blok preview
+
+    def _finish_save(self, out, frames, rgb, K, distance, note):
+        meta = save_capture(out, frames, rgb, K, dict(self.cfg), distance, note)
+        rows = sigma_rows(np.stack(frames), float(K[0, 0]))
+        return out, meta, rows
+
+    def _saved(self, fut):
+        try:
+            out, meta, rows = fut.result()
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            self.status.emit(f"ERROR simpan: {e}")
+            return
+        self.status.emit("Rekam selesai")
+        self.recorded.emit(out, meta, rows)
 
     def request_record(self, out: str, n: int, distance, note: str):
         self._rec = (out, n, distance, note)
@@ -138,12 +164,10 @@ class Worker(QtCore.QThread):
                         self.progress.emit(len(rec_frames), n)
                         if len(rec_frames) >= n:
                             self.status.emit(f"Menyimpan {out} ...")
-                            meta = save_capture(out, rec_frames, rec_rgb, K, dict(self.cfg),
-                                                distance, note)
-                            rows = sigma_rows(np.stack(rec_frames), float(K[0, 0]))
-                            self.recorded.emit(out, meta, rows)
+                            fut = self._pool.submit(self._finish_save, out, rec_frames,
+                                                     rec_rgb, K, distance, note)
+                            fut.add_done_callback(self._saved)
                             rec_frames, rec_rgb, self._rec = [], None, None
-                            self.status.emit("Rekam selesai")
                     now = time.time()
                     if (depth is not None or rgb is not None) and (now - last_emit) > 0.15:
                         # kirim versi kecil agar GUI tidak antre
@@ -358,29 +382,71 @@ class Main(QtWidgets.QMainWindow):
             vis = depth_color(depth_mm)
             self.depth_label.setPixmap(QtGui.QPixmap.fromImage(to_qimage(vis)).scaled(
                 self.depth_label.size(), QtCore.Qt.KeepAspectRatio, QtCore.Qt.FastTransformation))
+            pts = pointcloud_from_depth(ds / 1000.0, float(K[0, 0]) / 2, float(K[1, 1]) / 2,
+                                        float(K[0, 2]) / 2, float(K[1, 2]) / 2)
+            self._show_cloud(pts)
+            if now - getattr(self, "_tilt_t", 0) > 0.6:  # hemat: RANSAC tiap ~0,6 dtk
+                self._tilt = self._plane_tilt(pts, med / 1000.0)
+                self._tilt_t = now
+            tilt = getattr(self, "_tilt", None)
             target = self.dist_spin.value() * 1000.0
             dist_ok = abs(med - target) <= target * 0.10 if target > 0 else False
             vr_ok = vr >= 0.60
-            ready = dist_ok and vr_ok
+            tilt_ok = tilt is not None and tilt < 5.0
+            ready = dist_ok and vr_ok and tilt_ok
             if ready:
-                self.ready_label.setText(f"SIAP REKAM | median {med:.0f} mm ~ target {target:.0f} mm | valid {vr:.2f}")
+                self.ready_label.setText(
+                    f"SIAP REKAM | median {med:.0f} mm ~ target {target:.0f} mm | valid {vr:.2f} | miring {tilt:.1f} deg")
                 self.ready_label.setStyleSheet("padding:4px;border-radius:4px;background:#1b7f3a;color:#fff;")
             else:
                 alasan = []
                 if not dist_ok: alasan.append(f"median {med:.0f}mm != {target:.0f}mm")
                 if not vr_ok: alasan.append(f"valid {vr:.2f} < 0.60")
+                if not tilt_ok:
+                    alasan.append("miring > 5 deg" if tilt is not None else "bidang belum terdeteksi")
                 self.ready_label.setText("BELUM SIAP | " + "; ".join(alasan))
                 self.ready_label.setStyleSheet("padding:4px;border-radius:4px;background:#8a2b2b;color:#fff;")
+            tilt_s = f"{tilt:.1f}" if tilt is not None else "-"
             self.metrics.setPlainText(
                 f"valid_ratio   {vr:.3f}\n"
                 f"median_mm     {med:.1f}\n"
                 f"target_mm     {target:.0f}\n"
+                f"tilt_deg      {tilt_s}   (target < 5)\n"
                 f"std_mm(frame) {std:.1f}\n"
                 f"fx            {float(K[0,0]):.2f}\n\n"
                 f"(std antar-frame dihitung setelah Rekam)")
 
     def on_progress(self, got, want):
         self.prog.setMaximum(want); self.prog.setValue(got)
+
+    def _plane_tilt(self, pts, zmed):
+        """Kemiringan sumbu optik vs bidang (deg, 0 = nadir). RANSAC cepat <=3000 titik."""
+        sel = np.abs(pts[:, 2] - zmed) <= 0.10 * max(zmed, 1e-3)
+        sub = pts[sel]
+        if len(sub) < 200:
+            return None
+        sub = sub[:: max(1, len(sub) // 1500)]
+        plane, _, _ = fit_plane_ransac(sub, 0.005, n_iter=150, rng=np.random.default_rng(0))
+        if plane is None:
+            return None
+        return float(np.degrees(np.arccos(min(abs(plane[0][2]), 1.0))))
+
+    def _show_cloud(self, pts, max_pts=12000):
+        """Preview 3D live: pusatkan di median, warna kebiruan per kedalaman."""
+        if len(pts) < 20:
+            self.scatter.setData(pos=np.zeros((0, 3), np.float32))
+            return
+        if len(pts) > max_pts:
+            pts = pts[:: max(1, len(pts) // max_pts)]
+        p3 = (pts - np.median(pts, axis=0)).astype(np.float32)
+        z = p3[:, 2]
+        zn = (z - z.min()) / max(float(np.ptp(z)), 1e-6)
+        colors = np.empty((len(p3), 4), np.float32)
+        colors[:, 0] = zn
+        colors[:, 1] = 0.6
+        colors[:, 2] = 1.0 - zn
+        colors[:, 3] = 0.85
+        self.scatter.setData(pos=p3, color=colors, size=2)
 
     @QtCore.Slot(str, object, object)
     def on_recorded(self, folder, meta, rows):
@@ -402,20 +468,7 @@ class Main(QtWidgets.QMainWindow):
         med = np.load(os.path.join(folder, "depth_median.npy"))
         K = np.load(os.path.join(folder, "K.npy"))
         pts = pointcloud_from_depth(med, float(K[0, 0]), float(K[1, 1]), float(K[0, 2]), float(K[1, 2]))
-        if len(pts) > 0:
-            if len(pts) > 80000:
-                idx = np.random.default_rng(0).choice(len(pts), 80000, replace=False)
-                pts = pts[idx]
-            c = pts.mean(axis=0)
-            p3 = (pts - c).astype(np.float32)
-            z = p3[:, 2]
-            zn = (z - z.min()) / (max(float(np.ptp(z)), 1e-6))
-            colors = np.empty((len(p3), 4), dtype=np.float32)
-            colors[:, 0] = zn
-            colors[:, 1] = 0.6
-            colors[:, 2] = 1.0 - zn
-            colors[:, 3] = 0.85
-            self.scatter.setData(pos=p3, color=colors, size=2)
+        self._show_cloud(pts, max_pts=80000)
 
     def closeEvent(self, e):
         self.worker.stop()
