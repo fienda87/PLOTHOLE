@@ -45,7 +45,7 @@ def local_pca(grid, valid, win=7, min_pts=16):
     Metode (PCA lokal standar, Weinmann/Rusu): dalam jendela, fit bidang lokal
     (eigenvector lambda terkecil), lalu:
       roughness = RMS residu terhadap bidang lokal
-      curvature = 2*lambda_lo/(lambda_lo+lambda_mid+lambda_hi)  (dijepit 0-1)
+      curvature = lambda_lo/(lambda_lo+lambda_mid+lambda_hi)  (surface variation, dijepit 0-1)
       normal    = normal bidang lokal (menghadap kamera)
     Eigen 3x3 via eigh batched; residu RMS dihitung analitik dari momen:
     var_res = vzz + a^2 vxx + b^2 vyy + 2ab vxy - 2a vxz - 2b vyz
@@ -98,14 +98,14 @@ def local_pca(grid, valid, win=7, min_pts=16):
     # var residu regresi: vzz - [a,b] . [vxz, vyz]
     var_res = vzz - a * vxz - b * vyz
     resid_rms = np.sqrt(np.clip(var_res, 0.0, None))
-    normal = np.stack([a, b, np.ones_like(a)], axis=-1)
+    normal = np.stack([-a, -b, np.ones_like(a)], axis=-1)  # bidang z - a x - b y - c = 0
     nn = np.linalg.norm(normal, axis=-1)
     normal = normal / np.where(nn > 1e-12, nn, 1.0)[..., None]
     normal = np.where(ok[..., None] & (nn > 1e-12)[..., None], normal, np.nan)
 
-    # curvature (definisi PCA standar): 2*lo/(lo+mid+hi), dijepit 0-1
+    # curvature (surface variation Weinmann dkk.): lo/(lo+mid+hi), dijepit 0-1
     tr = lo + mid + hi
-    curvature = np.clip(2.0 * lo / np.maximum(tr, 1e-15), 0.0, 1.0)
+    curvature = np.clip(lo / np.maximum(tr, 1e-15), 0.0, 1.0)  # surface variation lambda0/sum(lambda)
     return dict(resid_rms=resid_rms, curvature=curvature, normal=normal,
                 n_local=np.where(ok, n, 0), ok=ok, lo=lo, mid=mid, hi=hi)
 
@@ -129,7 +129,7 @@ def compute_features(depth_m, K, view_origin=(0.0, 0.0, 0.0), **kw):
         raise RuntimeError("plane fit gagal")
     n_ref, d0 = plane
     # h per piksel: jarak ke bidang, positif = di bawah bidang (cekungan/lubang)
-    dist = grid @ n_ref + d0
+    dist = np.where(valid[..., None], grid, 0.0) @ n_ref + d0
     h_i = np.where(valid, -dist, np.nan)
 
     loc = local_pca(grid, valid, p["win"], p["min_pts"])
@@ -194,6 +194,7 @@ def compute_features_from_depth(z_noisy, x_noisy, y_noisy, K, **kw):
 
 def _features_from_grid(grid, valid, plane=None, **kw):
     p = {**DEFAULTS, **kw}
+    diag = {}
     if plane is None:
         cloud = grid[valid]
         plane, _, diag = P.fit_reference_plane(
@@ -202,7 +203,7 @@ def _features_from_grid(grid, valid, plane=None, **kw):
         if plane is None:
             raise RuntimeError("plane fit gagal")
     n_ref, d0 = plane
-    dist = grid @ n_ref + d0
+    dist = np.where(valid[..., None], grid, 0.0) @ n_ref + d0
     h_i = np.where(valid, -dist, np.nan)
     loc = local_pca(grid, valid, p["win"], p["min_pts"])
     nrm = loc["normal"]

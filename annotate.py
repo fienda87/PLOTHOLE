@@ -113,7 +113,7 @@ class PolyEditor:
             return "kedalaman tidak tersedia"
         d_in = float(np.nanmedian(inside)) * 1000
         d_out = float(np.nanmedian(outside)) * 1000
-        diff = d_out - d_in
+        diff = d_in - d_out
         if diff <= 0:
             return f"PERINGATAN: dalam {d_in:.0f} mm >= luar {d_out:.0f} mm (lubang terisi/ambigu)"
         return f"selisih depth: {diff:.0f} mm (dalam lebih dalam, OK)"
