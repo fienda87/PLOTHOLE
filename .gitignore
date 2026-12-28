@@ -6,3 +6,14 @@ data/datar_*/
 data/*.npy
 data/*.png
 data/*.csv
+
+# big local data/experiments (not for GitHub)
+data/
+experiments/
+
+# local temp artifacts
+_st.txt
+_st2.txt
+_mod.txt
+_untracked.txt
+~$*.docx

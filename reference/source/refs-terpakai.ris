@@ -1,0 +1,281 @@
+TY  - JOUR
+AU  - B, Anusree
+AU  - Rahiman V, Abdu
+TI  - Pothole Detection and Volume Estimation Based on Disparity Transformation with Histogram Thresholding
+T2  - SSRN Electronic Journal
+PY  - 2021
+DO  - 10.2139/ssrn.3973013
+L1  - ssrn-3973013.pdf
+ER  -
+
+TY  - JOUR
+AU  - Ma, Nachuan
+AU  - Fan, Jiahe
+AU  - Wang, Wenshuo
+AU  - Wu, Jin
+AU  - Jiang, Yu
+AU  - Xie, Lihua
+AU  - Fan, Rui
+TI  - Computer vision for road imaging and pothole detection: a state-of-the-art review of systems and algorithms
+T2  - Transportation Safety and Environment
+PY  - 2022
+VL  - 4
+IS  - 4
+DO  - 10.1093/tse/tdac026
+L1  - Ma2022_review-cv-pothole.pdf
+ER  -
+
+TY  - JOUR
+AU  - Ahmed, Adeel
+AU  - Ashfaque, Moeez
+AU  - Ulhaq, Muhammad Uzair
+AU  - Mathavan, Senthan
+AU  - Kamal, Khurram
+AU  - Rahman, Mujib
+TI  - Pothole 3D Reconstruction With a Novel Imaging System and Structure From Motion Techniques
+T2  - IEEE Transactions on Intelligent Transportation Systems
+PY  - 2022
+VL  - 23
+IS  - 5
+SP  - 4685-4694
+DO  - 10.1109/TITS.2021.3054026
+L1  - paper_w_0c5f7eb3-a236-4e9b-b532-03ce8fe23a76.pdf
+ER  -
+
+TY  - JOUR
+AU  - Wang, Niannian
+AU  - Dong, Jiaxiu
+AU  - Fang, Hongyuan
+AU  - Li, Bin
+AU  - Zhai, Kejie
+AU  - Ma, Duo
+AU  - Shen, Yibo
+AU  - Hu, Haobang
+TI  - 3D reconstruction and segmentation system for pavement potholes based on improved structure-from-motion (SFM) and deep learning
+T2  - Construction and Building Materials
+PY  - 2023
+VL  - 398
+SP  - 132499
+DO  - 10.1016/j.conbuildmat.2023.132499
+L1  - 1-s2.0-S0950061823022158-main.pdf
+ER  -
+
+TY  - JOUR
+AU  - Wang, Hanzheng
+AU  - Xu, Shishuo
+AU  - Hu, Danyang
+AU  - Wen, Zheng
+AU  - Ou, Jianxi
+TI  - High-Precision 3D Recognition of Road Potholes Based on Binocular Vision and Cross-Modal Feature Fusion
+T2  - The International Archives of the Photogrammetry, Remote Sensing and Spatial Information Sciences
+PY  - 2025
+VL  - XLVIII-4/W14-2025
+SP  - 291-296
+DO  - 10.5194/isprs-archives-XLVIII-4-W14-2025-291-2025
+L1  - wang.pdf
+ER  -
+
+TY  - JOUR
+AU  - Faisal, Ali
+AU  - Gargoum, Suliman
+TI  - Cost-effective LiDAR for pothole detection and quantification using a low-point-density approach
+T2  - Automation in Construction
+PY  - 2025
+VL  - 172
+SP  - 106006
+DO  - 10.1016/j.autcon.2025.106006
+L1  - 1-s2.0-S0926580525000469-main.pdf
+ER  -
+
+TY  - JOUR
+AU  - Roman-Garay, Mario
+AU  - Rodriguez-Rangel, Hector
+AU  - Hernandez-Beltran, Carlos Beltran
+AU  - Lepej, Peter
+AU  - Arreygue-Rocha, José Eleazar
+AU  - Morales-Rosales, Luis Alberto
+TI  - Architecture for pavement pothole evaluation using deep learning, machine vision, and fuzzy logic
+T2  - Case Studies in Construction Materials
+PY  - 2025
+VL  - 22
+SP  - e04440
+DO  - 10.1016/j.cscm.2025.e04440
+L1  - 1-s2.0-S2214509525002384-main.pdf
+ER  -
+
+TY  - JOUR
+AU  - Yurdakul, Mustafa
+AU  - Taşdemir, Şakir
+TI  - An Enhanced YOLOv8 Model for Real-Time and Accurate Pothole Detection and Measurement
+T2  - arXiv preprint arXiv:2505.04207
+PY  - 2025
+DO  - 10.48550/arXiv.2505.04207
+L1  - paper_w_70aec5af-072a-46ad-996a-9a2897ac2e4b.pdf
+ER  -
+
+TY  - JOUR
+AU  - Sun, Qingzhen
+AU  - Qiao, Lei
+AU  - Shen, Yibo
+TI  - Pavement Potholes Quantification: A Study Based on 3D Point Cloud Analysis
+T2  - IEEE Access
+PY  - 2025
+VL  - 13
+SP  - 12945-12955
+DO  - 10.1109/ACCESS.2025.3531766
+L1  - sun2025.pdf
+ER  -
+
+TY  - CONF
+AU  - Panggabean, Samuel Patar Valentino
+AU  - Kitazono, Yuhki
+TI  - Volume-Based Pothole Severity Classification with Photogrammetry
+T2  - The Proceedings of The 14th IIAE International Conference on Industrial Application Engineering 2026
+PY  - 2026
+SP  - 370-374
+DO  - 10.12792/iciae2026.059
+L1  - 3585-12896-1-PB.pdf
+ER  -
+
+TY  - JOUR
+AU  - Cheng, Pengjian
+AU  - Yi, Junyan
+AU  - Pei, Zhongshi
+AU  - Liu, Zengxin
+AU  - Jiang, Dayong
+AU  - Abdukadir, Abduhaibir
+TI  - Long-Tail Learning for Three-Dimensional Pavement Distress Segmentation Using Point Clouds Reconstructed from a Consumer Camera
+T2  - Remote Sensing
+PY  - 2026
+VL  - 18
+IS  - 7
+SP  - 1008
+DO  - 10.3390/rs18071008
+L1  - Cheng2026_RemoteSens-pointcloud.pdf
+ER  -
+
+TY  - JOUR
+AU  - Al-Mistarehi, Bara'
+AU  - Amir Shtayat
+AU  - Bany Hani, Mohmmed
+AU  - Imam, Rana
+AU  - Taqwa Alhadidi
+TI  - Camera-Based Pothole Detection on Unpaved Roads Using YOLO11 with PCI Ground-Truth Validation
+T2  - Civil Engineering Journal
+PY  - 2026
+VL  - 12
+IS  - 10
+SP  - 4291-4310
+DO  - 10.28991/cej-2026-012-010-014
+L1  - AlMistarehi2026_YOLO11-PCI.pdf
+ER  -
+
+TY  - JOUR
+AU  - Fan, Rui
+AU  - Ozgunalp, Umar
+AU  - Hosking, Brett
+AU  - Liu, Ming
+AU  - Pitas, Ioannis
+TI  - Pothole Detection Based on Disparity Transformation and Road Surface Modeling
+T2  - IEEE Transactions on Image Processing
+PY  - 2020
+VL  - 29
+SP  - 897-908
+DO  - 10.1109/TIP.2019.2933750
+L1  - Fan2020_disparity-roadmodel.pdf
+ER  -
+
+TY  - JOUR
+AU  - Fischler, Martin A.
+AU  - Bolles, Robert C.
+TI  - Random sample consensus
+T2  - Communications of the ACM
+PY  - 1981
+VL  - 24
+IS  - 6
+SP  - 381-395
+DO  - 10.1145/358669.358692
+L1  - 358669.358692.pdf
+ER  -
+
+TY  - JOUR
+AU  - Bruno, Salvatore
+AU  - Loprencipe, Giuseppe
+AU  - Di Mascio, Paola
+AU  - Cantisani, Giuseppe
+AU  - Fiore, Nicola
+AU  - Polidori, Carlo
+AU  - D’Andrea, Antonio
+AU  - Moretti, Laura
+TI  - A Robotized Raspberry-Based System for Pothole 3D Reconstruction and Mapping
+T2  - Sensors
+PY  - 2023
+VL  - 23
+IS  - 13
+SP  - 5860
+DO  - 10.3390/s23135860
+L1  - paper_w_aa869cc3-8c7b-48bc-9b04-ee84640f8a60.pdf
+ER  -
+
+TY  - JOUR
+AU  - Zhong, Junkui
+AU  - Kong, Deyi
+AU  - Wei, Yuliang
+AU  - Pan, Bin
+TI  - YOLOv8 and point cloud fusion for enhanced road pothole detection and quantification
+T2  - Scientific Reports
+PY  - 2025
+VL  - 15
+IS  - 1
+DO  - 10.1038/s41598-025-94993-0
+L1  - paper_w_f152d966-ea52-45ec-9ce6-36fd61fc289b.pdf
+ER  -
+
+TY  - JOUR
+AU  - Talha, Sk Abu
+AU  - Manasreh, Dmitry
+AU  - Nazzal, Munir D.
+TI  - The Use of Lidar and Artificial Intelligence Algorithms for Detection and Size Estimation of Potholes
+T2  - Buildings
+PY  - 2024
+VL  - 14
+IS  - 4
+SP  - 1078
+DO  - 10.3390/buildings14041078
+L1  - paper_w_77dae541-52b2-4eb4-b248-6a5e650cdddf.pdf
+ER  -
+
+TY  - JOUR
+AU  - Cai, Yongxiang
+AU  - Deng, Mingxing
+AU  - Xu, Xin
+AU  - Wang, Wei
+AU  - Xu, Xiaowei
+TI  - Road Pothole Recognition and Size Measurement Based on the Fusion of Camera and LiDAR
+T2  - IEEE Access
+PY  - 2025
+VL  - 13
+SP  - 46210-46227
+DO  - 10.1109/ACCESS.2025.3549835
+L1  - Road_Pothole_Recognition_and_Size_Measurement_Based_on_the_Fusion_of_Camera_and_LiDAR.pdf
+ER  -
+
+TY  - JOUR
+AU  - Karukayil, Abhiram
+AU  - Quail, Christopher
+AU  - Auat Cheein, Fernando
+TI  - Deep Learning Enhanced Feature Extraction of Potholes Using Vision and LiDAR Data for Road Maintenance
+T2  - IEEE Access
+PY  - 2024
+VL  - 12
+SP  - 184541-184549
+DO  - 10.1109/ACCESS.2024.3512783
+L1  - Deep_Learning_Enhanced_Feature_Extraction_of_Potholes_Using_Vision_and_LiDAR_Data_for_Road_Maintenance.pdf
+ER  -
+
+TY  - JOUR
+AU  - Safyari
+TI  - Pothole Detection Using Machine Learning and Computer Vision Techniques
+T2  - Tesis MSc
+L1  - converted.pdf
+ER  -

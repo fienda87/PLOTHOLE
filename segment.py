@@ -52,8 +52,7 @@ def baseline_mask(feats, t_hole=0.005):
 def load_session(folder, labels=None):
     med = np.load(os.path.join(folder, "depth_median.npy"))
     K = np.load(os.path.join(folder, "K.npy"))
-    med_crop = P.crop_working_range(med)
-    feats, info = F.compute_features(med_crop, K)
+    feats, info = F.compute_features(med, K)  # grid asli, tanpa crop (naskah v120)
     h = feats["h"]
     valid = np.isfinite(h)
     gt = None
@@ -136,6 +135,25 @@ def score_mask(pred, gt, mask):
     rec = tp / (tp + fn) if (tp + fn) else float("nan")
     f1 = 2 * prec * rec / (prec + rec) if prec + rec > 0 else 0.0
     return dict(tp=tp, fp=fp, fn=fn, iou=iou, precision=prec, recall=rec, f1=f1)
+
+
+def depth_summary(feats, mask, eval_mask):
+    """H(M) dan P95 sesuai Persamaan (2.16): semua h dalam M ∩ V, tanpa buang negatif."""
+    m = mask & eval_mask & np.isfinite(feats["h"])
+    if not m.any():
+        return dict(n=0, H_mm=None, P95_mm=None, positive=False)
+    h_mm = feats["h"][m] * 1000.0
+    H_mm = float(h_mm.max())
+    return dict(n=int(m.sum()), H_mm=H_mm,
+                P95_mm=float(np.percentile(h_mm, 95)), positive=bool(H_mm > 0))
+
+
+def depth_compare(feats, pred, gt, eval_mask):
+    """Hpred, Hacuan, Δmask = Hpred - Hacuan dalam mm (Persamaan 3.1)."""
+    p = depth_summary(feats, pred, eval_mask)
+    r = depth_summary(feats, gt, eval_mask)
+    d = p["H_mm"] - r["H_mm"] if p["H_mm"] is not None and r["H_mm"] is not None else None
+    return dict(pred=p, acuan=r, delta_mm=d)
 
 
 def eval_mask_for(feats, valid):

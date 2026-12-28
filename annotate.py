@@ -1,20 +1,17 @@
-"""Anotasi poligon GT di depth_median + proyeksi ke label per titik.
+"""Anotasi poligon GT RGB-only + proyeksi ke label per titik.
 
-Alur (protokol-anotasi-v1):
-1. Mode edit: gambar poligon di jendela (klik = titik, n = baru, u = undo titik,
-   ENTER = simpan, ESC = keluar tanpa simpan). Menampilkan RGB dan depth median.
+Alur (protokol-anotasi-v1, editor buta-depth):
+1. Mode edit: gambar poligon di RGB saja (klik = titik, n = poligon baru,
+   u = undo titik, ENTER = simpan, ESC = keluar tanpa simpan). Depth tidak
+   ditampilkan dan tidak dipakai menggeser titik; anotator tidak melihat depth.
 2. Mode proyeksi: baca poligon, rekonstruksi titik 3D dari depth_median + K,
    label titik yang jatuh di dalam poligon = pothole (1), luar = 0.
 3. Hasil: labels_gt.npy (H,W uint8, 1=pothole) + labels_gt.json (metadata).
 
 Fitur editor:
-- Tampilan: RGB, depth (skala abu), depth+poligon, RGB+poligon (tombol 1-4 / klik).
+- Tampilan: RGB + isi poligon transparan dan garis tepi.
 - Zoom (scroll / +-), pan (drag kanan / tombol panah), grid piksel saat zoom besar.
-- Snap ke tepi depth (gradient Sobel) saat menekan s = titik berikut tertarik
-  ke tepi terdekat, membatasi poligon di bibir patah.
-- Isi poligon transparan supaya terlihat apa yang sudah tercakup.
-- Cek otomatis saat simpan: median depth dalam vs luar; peringatan bila dalam
-  tidak lebih dalam (lubang terisi material / poligon salah).
+- Tidak ada panel depth, tidak ada snap tepi depth, tidak ada cek depth saat edit.
 - Notasi tersimpan tiap kali ENTER; ESC keluar tanpa merusak yang tersimpan.
 
 Pemakaian:
@@ -42,91 +39,31 @@ def load_session(folder: str):
     return med, K, rgb
 
 
-def depth_to_u8(med: np.ndarray) -> np.ndarray:
-    z = med.copy()
-    lo, hi = np.nanpercentile(z, 2), np.nanpercentile(z, 98)
-    z = np.clip((z - lo) / max(hi - lo, 1e-6), 0, 1)
-    z = np.nan_to_num(z, nan=0.0)
-    return (z * 255).astype(np.uint8)
-
-
 class PolyEditor:
-    """Editor poligon dengan zoom/pan, snap tepi, isi transparan, cek depth."""
-
-    MODES = ("rgb", "depth", "depth+poly", "rgb+poly")
+    """Editor poligon RGB-only dengan zoom/pan dan isi transparan."""
 
     def __init__(self, folder: str, med, rgb):
+        if rgb is None:
+            raise FileNotFoundError(os.path.join(folder, "rgb.png"))
         self.folder = folder
-        self.med = med
         self.polys: list[list[list[int]]] = []
         json_path = os.path.join(folder, "labels_gt.json")
         if os.path.exists(json_path):
             with open(json_path, encoding="utf-8") as f:
                 self.polys = json.load(f).get("polygons_px", [])
         self.cur: list[list[int]] = []
-        # --- layer gambar ---
-        self.depth_u8 = depth_to_u8(med)
-        self.depth_bgr = cv2.cvtColor(self.depth_u8, cv2.COLOR_GRAY2BGR)
-        self.rgb = rgb if rgb is not None else np.zeros_like(self.depth_bgr)
-        # --- tepi depth untuk snap (gradient Sobel atas NaN-fill median blur) ---
-        self.edges = self._edge_map()
+        self.rgb = rgb
+        self.h, self.w = rgb.shape[:2]
         # --- view state ---
-        self.mode = 3  # rgb+poly default
         self.zoom = 1.0
         self.pan = [0, 0]
         self.dragging = False
         self.last_mouse = (0, 0)
-        self.msg = "klik=titik s=snap n=poligon u=undo 1-4=lapisan +/-=zoom ENTER=simpan ESC=keluar"
+        self.msg = "klik=titik n=poligon u=undo +/-=zoom ENTER=simpan ESC=keluar"
         self.win = "annotate"
-
-    # ---------- gambar bantu ----------
-    def _edge_map(self) -> np.ndarray:
-        z = np.nan_to_num(self.med, nan=float(np.nanmedian(self.med)))
-        z8 = cv2.normalize(z, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
-        gx = cv2.Sobel(z8, cv2.CV_32F, 1, 0, ksize=3)
-        gy = cv2.Sobel(z8, cv2.CV_32F, 0, 1, ksize=3)
-        mag = cv2.magnitude(gx, gy)
-        mag = cv2.normalize(mag, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
-        _, edge = cv2.threshold(mag, 40, 255, cv2.THRESH_BINARY)
-        return edge
-
-    def snap_point(self, x: int, y: int, radius: int = 12) -> tuple[int, int]:
-        """Cari piksel tepi terdekat dalam radius; kalau tidak ada, titik asli."""
-        h, w = self.edges.shape
-        x0, x1 = max(0, x - radius), min(w, x + radius + 1)
-        y0, y1 = max(0, y - radius), min(h, y + radius + 1)
-        patch = self.edges[y0:y1, x0:x1]
-        ys, xs = np.nonzero(patch)
-        if len(xs) == 0:
-            return x, y
-        d2 = (ys + y0 - y) ** 2 + (xs + x0 - x) ** 2
-        i = int(np.argmin(d2))
-        return int(xs[i] + x0), int(ys[i] + y0)
-
-    def check_depth(self) -> str:
-        """Median depth dalam vs luar; peringatan bila dalam tidak lebih dalam."""
-        mask = np.zeros(self.med.shape, np.uint8)
-        for poly in self.polys:
-            cv2.fillPoly(mask, [np.array(poly, np.int32)], 1)
-        inside, outside = self.med[mask == 1], self.med[mask == 0]
-        if not np.isfinite(inside).any() or not np.isfinite(outside).any():
-            return "kedalaman tidak tersedia"
-        d_in = float(np.nanmedian(inside)) * 1000
-        d_out = float(np.nanmedian(outside)) * 1000
-        diff = d_in - d_out
-        if diff <= 0:
-            return f"PERINGATAN: dalam {d_in:.0f} mm >= luar {d_out:.0f} mm (lubang terisi/ambigu)"
-        return f"selisih depth: {diff:.0f} mm (dalam lebih dalam, OK)"
 
     # ---------- rendering ----------
     def base_frame(self) -> np.ndarray:
-        name = self.MODES[self.mode]
-        if name == "rgb":
-            return self.rgb.copy()
-        if name == "depth":
-            return self.depth_bgr.copy()
-        if name == "depth+poly":
-            return self.overlay(self.depth_bgr)
         return self.overlay(self.rgb)
 
     def overlay(self, base: np.ndarray) -> np.ndarray:
@@ -162,7 +99,7 @@ class PolyEditor:
             for gy in range(0, h, step):
                 cv2.line(out, (0, gy * step - self.pan[1]),
                          (w, gy * step - self.pan[1]), (60, 60, 60), 1)
-        status = f"{self.MODES[self.mode]}  zoom x{self.zoom:.1f}  poligon: {len(self.polys)}  titik: {len(self.cur)}  |  {self.check_depth()}"
+        status = f"rgb  zoom x{self.zoom:.1f}  poligon: {len(self.polys)}  titik: {len(self.cur)}  |  {self.msg}"
         cv2.putText(out, status[:150], (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
                     (0, 255, 0), 1, cv2.LINE_AA)
         return out
@@ -171,8 +108,7 @@ class PolyEditor:
     def to_image_coords(self, sx: int, sy: int) -> tuple[int, int]:
         x = int((sx + self.pan[0]) / self.zoom)
         y = int((sy + self.pan[1]) / self.zoom)
-        h, w = self.med.shape
-        return max(0, min(w - 1, x)), max(0, min(h - 1, y))
+        return max(0, min(self.w - 1, x)), max(0, min(self.h - 1, y))
 
     def on_mouse(self, event, x, y, flags, param):
         if event == cv2.EVENT_LBUTTONDOWN:
@@ -189,9 +125,8 @@ class PolyEditor:
             self.dragging = False
         elif event == cv2.EVENT_MOUSEWHEEL:
             self.zoom = float(np.clip(self.zoom * (1.2 if flags > 0 else 1 / 1.2), 1.0, 16.0))
-            h, w = self.med.shape
-            self.pan[0] = int(np.clip(self.pan[0], 0, max(0, w * self.zoom - w)))
-            self.pan[1] = int(np.clip(self.pan[1], 0, max(0, h * self.zoom - h)))
+            self.pan[0] = int(np.clip(self.pan[0], 0, max(0, self.w * self.zoom - self.w)))
+            self.pan[1] = int(np.clip(self.pan[1], 0, max(0, self.h * self.zoom - self.h)))
 
     def run(self):
         cv2.namedWindow(self.win, cv2.WINDOW_NORMAL)
@@ -202,16 +137,11 @@ class PolyEditor:
             if key == ord('n') and len(self.cur) >= 3:
                 self.polys.append(self.cur)
                 self.cur = []
-            elif key == ord('s') and self.cur:
-                sx, sy = self.snap_point(*self.cur[-1])
-                self.cur[-1] = [sx, sy]
             elif key == ord('u'):
                 if self.cur:
                     self.cur.pop()
                 elif self.polys:
                     self.polys.pop()
-            elif ord('1') <= key <= ord('4'):
-                self.mode = key - ord('1')
             elif key in (ord('+'), ord('=')):
                 self.zoom = float(np.clip(self.zoom * 1.2, 1.0, 16.0))
             elif key == ord('-'):
@@ -239,7 +169,6 @@ class PolyEditor:
         with open(os.path.join(self.folder, "labels_gt.json"), "w", encoding="utf-8") as f:
             json.dump(meta, f, indent=2)
         print("poligon tersimpan:", len(self.polys))
-        print(self.check_depth())
 
 
 def project_labels(folder: str):
@@ -291,7 +220,8 @@ def batch_annotate(pattern: str):
         ed = PolyEditor(folder, med, rgb)
         ed.win = f"batch {i}/{len(todo)} - {os.path.basename(folder)}"
         ed.run()  # ENTER = simpan lalu lanjut; ESC = batal sesi ini saja
-        project_labels(folder)
+        if os.path.exists(os.path.join(folder, "labels_gt.json")):
+            project_labels(folder)
         if os.path.exists(os.path.join(folder, "labels_gt.npy")):
             done.append(os.path.basename(folder))
             with open(idx_path, "w", encoding="utf-8") as f:

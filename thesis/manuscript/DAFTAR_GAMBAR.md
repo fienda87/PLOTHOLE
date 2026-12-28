@@ -1,0 +1,25 @@
+# Daftar Gambar
+
+Nomor halaman ditetapkan pada build akhir.
+
+- [Gambar 1.1 Kerangka penelitian.](1.6_Kerangka_Penelitian.md)
+- [Gambar 2.1 memperlihatkan cekungan lubang dan membandingkannya dengan retak, tambalan, serta permukaan tidak rata.](2.1_Lubang_Jalan.md)
+- [Gambar 2.2 memperlihatkan alur pemetaan label RGB ke titik yang memiliki kedalaman valid. Keluaran model tetap berupa kelas pada setiap koordinat tiga dimensi.](2.2_Segmentasi_3D_per_Titik.md)
+- [Gambar 2.3 menunjukkan point cloud hasil pemindaian bergerak dan lokasi lubang yang ditandai lingkaran merah (Eggen dan Fan, 2026, hlm. 450, CC BY 4.0).](2.2_Segmentasi_3D_per_Titik.md)
+- [Gambar 2.4 menunjukkan bahwa disparitas dan jarak antarlensa menentukan estimasi jarak melalui triangulasi.](2.3_Kamera_Stereo_Pasif.md)
+- [Gambar 2.5 memperlihatkan pasangan citra stereo dan representasi disparitas yang digunakan untuk memperkirakan kedalaman (Fan dkk., 2020, hlm. 899).](2.3_Kamera_Stereo_Pasif.md)
+- [Gambar 2.6 menunjukkan dua kamera monokrom dan kamera warna pada perangkat OAK-D Lite (Luxonis, 2026).](2.4_OAK_D_Lite.md)
+- [Gambar 2.7 menunjukkan piksel valid yang diproyeksikan menjadi titik dalam ruang tiga dimensi.](2.5.1_Pembentukan_Point_Cloud.md)
+- [Gambar 2.8 memperlihatkan bagaimana posisi titik di bawah bidang jalan dinyatakan sebagai kedalaman relatif.](2.6_Bidang_Referensi.md)
+- [Gambar 2.9 memperlihatkan empat cara menggambarkan permukaan. Panel (a) menunjukkan kedalaman relatif, (b) perbedaan orientasi normal, (c) variasi sebaran titik, dan (d) residu terhadap bidang lokal.](2.7.4_Kekasaran.md)
+- [Gambar 2.10 membandingkan skor *saliency* fitur dan model pembelajaran mendalam pada dua *tile* lubang (Eggen dan Fan, 2026, hlm. 453, CC BY 4.0).](2.7.4_Kekasaran.md)
+- [Gambar 2.11 membandingkan pembacaan kedalaman stabil dan berfluktuasi dengan median sama.](2.7.5_Variasi_Temporal_Kedalaman.md)
+- [Gambar 2.12 menunjukkan bahwa fungsi sigmoid memetakan skor linear ke rentang peluang 0–1.](2.8_Regresi_Logistik.md)
+- [Gambar 3.1 Diagram alir penelitian.](3.2_Diagram_Alir_Penelitian.md)
+- [Gambar 3.2 Konfigurasi akuisisi data menggunakan OAK-D Lite (tidak berskala).](3.3.2_Akuisisi_dan_kendali_mutu.md)
+- [Gambar 3.3 Pipeline pemrosesan point cloud, fitur geometri lokal, dan variasi temporal kedalaman.](3.3.3_Pra_pemrosesan_dan_bidang_referensi.md)
+- [Gambar 3.4 Pembentukan label acuan per titik melalui proyeksi anotasi poligon RGB.](3.3.6_Label_acuan_per_titik.md)
+- [Gambar 3.5 Rancangan ablasi faktorial 2×2 geometri lokal dan variasi temporal kedalaman.](3.3.8_Model_baseline_dan_ablasi.md)
+- [Gambar 3.6 Skema nested leave-one-hole-out untuk evaluasi model regresi logistik.](3.3.8_Model_baseline_dan_ablasi.md)
+- [Gambar 3.7 Pembagian wilayah tepi dua dan empat piksel serta wilayah nontepi pada pemetaan kesalahan segmentasi.](3.3.10_Analisis_Kesalahan_Segmentasi_dan_Dampaknya_terhadap_Estimasi_Kedalaman.md)
+- [Gambar 3.8 Pengukuran manual kedalaman maksimum dengan mistar lurus dan penggaris.](3.3.10_Analisis_Kesalahan_Segmentasi_dan_Dampaknya_terhadap_Estimasi_Kedalaman.md)

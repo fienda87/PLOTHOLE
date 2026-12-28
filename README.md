@@ -1,5 +1,21 @@
 # skripsi-pothole
 
+> Arah skripsi aktif: segmentasi biner 3D lubang jalan per titik dan ablasi fitur. Bagian README di bawah mendokumentasikan pipeline volume/dimensi lama; lihat `research-context/CURRENT-STATE.md` untuk statusnya.
+
+## Navigasi naskah dan agent
+
+| Tujuan | Mulai dari |
+| --- | --- |
+| Revisi Bab I–III per subbab | [Daftar Isi modular](thesis/manuscript/DAFTAR_ISI.md) |
+| Asal salinan naskah | [SOURCE.md](thesis/manuscript/SOURCE.md) |
+| Pedoman ITK skema skripsi | [guide/README.md](guide/README.md) |
+| Katalog pustaka | [reference/README.md](reference/README.md) |
+| Aturan Codex/OpenCode dalam repo | [AGENTS.md](AGENTS.md) dan [.agents/AGENTS.md](.agents/AGENTS.md) |
+| Verifikasi naskah | `python .agents/skills/manuscript-drafting-ops/scripts/verify_manuscript.py` |
+| Verifikasi arsip pustaka | `python reference/verify_references.py` |
+| Verifikasi paket bukti | `python thesis/evidence/verify_evidence.py` |
+
+
 Pipeline estimasi dimensi & volume lubang jalan dari point cloud OAK-D Lite.
 Angka acuan: **evaluasi akurasi** (dimensi + volume) dan **sensitivitas parameter** (OFAT).
 

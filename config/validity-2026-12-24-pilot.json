@@ -1,0 +1,13 @@
+{
+  "device": "OAK-D Lite",
+  "note": "Konfigurasi validitas pilot SEMENTARA (belum final). Margin kiri 250 px, kanan 200 px, pita kedalaman adaptif kandidat E. Jangan ditetapkan sebagai final sebelum akuisisi bidang datar baru. Setiap perubahan = berkas baru bertanggal, bukan edit di tempat.",
+  "status": "pilot-sementara",
+  "date": "2026-12-24",
+  "margin_l": 250,
+  "margin_r": 200,
+  "margin_t": 0,
+  "margin_b": 0,
+  "band_near": 0.20,
+  "band_far": 0.15,
+  "zmed_box": [250, 1079, 120, 600]
+}

@@ -30,12 +30,31 @@ from scipy import ndimage
 
 import pothole as P
 
+VALIDITY_CONFIG = os.environ.get("POTHOLE_VALIDITY_CONFIG") or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "config", "validity-2026-12-24-pilot.json")
+CFG_KEYS = ("margin_l", "margin_r", "margin_t", "margin_b",
+            "band_near", "band_far", "zmed_box")
+
+
+def _load_validity_config(path=VALIDITY_CONFIG):
+    """Baca parameter margin/pita dari JSON. Hilang/tidak ada -> kosong."""
+    if path and os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            c = json.load(f)
+        return {k: c[k] for k in CFG_KEYS if k in c}
+    return {}
+
+
 DEFAULTS = dict(win=31,       # jendela tetangga (px); 31 px ~ 22 mm @0,7 m.
                               # <15 px: galat normal ~15 deg (deraa >> span XY)
                 min_pts=200,  # minimal tetangga valid dalam jendela (~20% win^2)
                 ransac_thresh=0.005,
                 t_hole=0.005,
-                ring_max_factor=3.0)
+                ring_max_factor=3.0,
+                voxel=0.005,  # pra-proses hanya untuk cabang bidang referensi
+                sor_k=20,
+                sor_std=2.0,
+                **_load_validity_config())  # margin/pita dari config/validity-*.json
 
 
 # ---------------------------------------------------------------- PCA lokal
@@ -112,39 +131,28 @@ def local_pca(grid, valid, win=7, min_pts=16):
 
 # ---------------------------------------------------------------- pipeline fitur
 def compute_features(depth_m, K, view_origin=(0.0, 0.0, 0.0), **kw):
-    """depth_median (m, NaN/0 invalid) + K -> fitur per piksel (dict)."""
-    p = {**DEFAULTS, **kw}
+    """depth_median (m, NaN/0 invalid) + K -> fitur per piksel (dict).
+
+    Fitur dihitung pada grid kedalaman asli. Bidang referensi dicari dari
+    cloud hasil SOR + voxel grid (sesuai naskah v120, Subbab 3.3.3).
+    """
     fx, fy, cx, cy = K[0, 0], K[1, 1], K[0, 2], K[1, 2]
     h, w = depth_m.shape
+    p = {**DEFAULTS, **kw}
     valid = np.isfinite(depth_m) & (depth_m > 0.05) & (depth_m < 3.0)
     ys, xs = np.mgrid[0:h, 0:w]
+    # margin tepi (kandidat sementara)
+    valid &= (xs >= p["margin_l"]) & (xs <= w - 1 - p["margin_r"])
+    valid &= (ys >= p["margin_t"]) & (ys <= h - 1 - p["margin_b"])
+    # pita z adaptif; zmed dari piksel valid di wilayah tengah andal
+    x0, x1, y0, y1 = p["zmed_box"]
+    box = valid & (xs >= x0) & (xs <= x1) & (ys >= y0) & (ys <= y1)
+    if box.any():
+        zmed = float(np.median(depth_m[box]))
+        valid &= (depth_m >= zmed - p["band_near"]) & (depth_m <= zmed + p["band_far"])
     z = np.where(valid, depth_m, 1.0)
     grid = np.stack([(xs - cx) * z / fx, (ys - cy) * z / fy, z], axis=-1)
-
-    cloud = P.pointcloud_from_depth(depth_m, fx, fy, cx, cy)
-    plane, _, diag = P.fit_reference_plane(
-        cloud, p["ransac_thresh"], p["t_hole"], p["ring_max_factor"],
-        view_origin=view_origin)
-    if plane is None:
-        raise RuntimeError("plane fit gagal")
-    n_ref, d0 = plane
-    # h per piksel: jarak ke bidang, positif = di bawah bidang (cekungan/lubang)
-    dist = np.where(valid[..., None], grid, 0.0) @ n_ref + d0
-    h_i = np.where(valid, -dist, np.nan)
-
-    loc = local_pca(grid, valid, p["win"], p["min_pts"])
-    nrm = loc["normal"]
-    cosang = np.clip(np.abs(nrm @ n_ref), 0.0, 1.0)
-    theta = np.degrees(np.arccos(cosang))
-
-    feats = dict(h=h_i, theta=np.where(loc["ok"], theta, np.nan),
-                 kappa=np.where(loc["ok"], loc["curvature"], np.nan),
-                 roughness=np.where(loc["ok"], loc["resid_rms"], np.nan),
-                 n_local=loc["n_local"], normal=nrm)
-    info = dict(plane_normal=n_ref.tolist(), plane_d=float(d0),
-                plane_rms=diag.get("rms"), inlier_ratio=diag.get("inlier_ratio"),
-                n_valid=int(valid.sum()))
-    return feats, info
+    return _features_from_grid(grid, valid, view_origin=view_origin, **kw)
 
 
 # ---------------------------------------------------------------- selftest pilot
@@ -192,14 +200,14 @@ def compute_features_from_depth(z_noisy, x_noisy, y_noisy, K, **kw):
     return _features_from_grid(grid, valid, **kw)
 
 
-def _features_from_grid(grid, valid, plane=None, **kw):
+def _features_from_grid(grid, valid, plane=None, view_origin=(0.0, 0.0, 0.0), **kw):
     p = {**DEFAULTS, **kw}
     diag = {}
     if plane is None:
-        cloud = grid[valid]
+        cloud = P.preprocess(grid[valid], p["voxel"], p["sor_k"], p["sor_std"])
         plane, _, diag = P.fit_reference_plane(
             cloud, p["ransac_thresh"], p["t_hole"], p["ring_max_factor"],
-            view_origin=(0.0, 0.0, 0.0))
+            view_origin=view_origin)
         if plane is None:
             raise RuntimeError("plane fit gagal")
     n_ref, d0 = plane
@@ -215,6 +223,7 @@ def _features_from_grid(grid, valid, plane=None, **kw):
                  n_local=loc["n_local"], normal=nrm)
     info = dict(plane_normal=n_ref.tolist(), plane_d=float(d0),
                 plane_rms=diag.get("rms") if plane else None,
+                inlier_ratio=diag.get("inlier_ratio") if plane else None,
                 n_valid=int(valid.sum()))
     return feats, info
 
@@ -294,14 +303,7 @@ def selftest():
 def run_session(folder, out=None):
     med = np.load(os.path.join(folder, "depth_median.npy"))
     K = np.load(os.path.join(folder, "K.npy"))
-    fx, fy, cx, cy = K[0, 0], K[1, 1], K[0, 2], K[1, 2]
-    h, w = med.shape
-    ys, xs = np.mgrid[0:h, 0:w]
-    valid = np.isfinite(med) & (med > 0.05) & (med < 3.0)
-    z = np.where(valid, med, 1.0)
-    x = (xs - cx) * z / fx
-    y = (ys - cy) * z / fy
-    feats, info = compute_features_from_depth(z, x, y, K)
+    feats, info = compute_features(med, K)
     print(json.dumps(info, indent=2))
     for k in ("h", "theta", "kappa", "roughness"):
         v = feats[k][np.isfinite(feats[k])]
