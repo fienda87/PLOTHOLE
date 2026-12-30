@@ -1,0 +1,235 @@
+{
+  "profile": "main_pending",
+  "run_id": "main_pending_TBD",
+  "seed": 0,
+  "sessions": [],
+  "manifest": "aplus_v2/templates/manifest_main_template.csv",
+  "paths": {
+    "data_root": "../data",
+    "cache_root": "aplus_v2/cache",
+    "runs_root": "aplus_v2/runs",
+    "reports_root": "aplus_v2/reports",
+    "scratch_root": "./scratch",
+    "output_root": "./output",
+    "checkpoint_source": "",
+    "feature_cache_source": ""
+  },
+  "sampling": {
+    "max_points_per_hole": 10000,
+    "algorithm": "deterministic_proportional_stratified_no_replacement",
+    "deterministic": true,
+    "group_by": "road_id"
+  },
+  "features": {
+    "windows_px": [
+      21,
+      31,
+      41
+    ],
+    "min_valid_points_abs": 200,
+    "sigma_support_min": 3,
+    "sigma_support_rule": "max(3, ceil(T/2))",
+    "sigma_ddof": 0,
+    "sigma_units": "mm",
+    "coord_units": "m",
+    "depth_valid": "finite_and_positive",
+    "impute_sigma": "median_train_fold_only",
+    "main_vdepth": null
+  },
+  "plane": {
+    "method": "ransac_peripheral_b2",
+    "sor_k": 20,
+    "sor_std_mul": 2.0,
+    "voxel_mm_candidates": [
+      2,
+      5
+    ],
+    "ransac_iters": 2000,
+    "ransac_inlier_mm_candidates": [
+      3,
+      5,
+      7
+    ],
+    "refit_passes": 2,
+    "refit_residual_mm": 5.0,
+    "orient_normal_to_camera": true,
+    "box_center_excluded_for_initial_candidates_only": true,
+    "center_box_xyxy_1280x720": [
+      400,
+      880,
+      210,
+      510
+    ]
+  },
+  "logistic": {
+    "models": {
+      "M1": [
+        "h"
+      ],
+      "M2": [
+        "h",
+        "theta",
+        "kappa",
+        "R"
+      ],
+      "M3": [
+        "h",
+        "sigma_z"
+      ],
+      "M4": [
+        "h",
+        "theta",
+        "kappa",
+        "R",
+        "sigma_z"
+      ]
+    },
+    "a3_mapping_order": [
+      "H0",
+      "D0",
+      "H1",
+      "D1"
+    ],
+    "loss": "mean_log_loss_plus_l2",
+    "l2_lambda": 0.01,
+    "penalize_intercept": false,
+    "prob_threshold": 0.5,
+    "solver": "newton_irls_stable",
+    "max_iters": 60,
+    "step_atol": 1E-08
+  },
+  "thresholds": {
+    "baseline_t_hole_mm": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "baseline_tie_break": [
+      "closest_to_5mm",
+      "smaller"
+    ],
+    "baseline_component_connectivity": 8,
+    "baseline_fill_holes": true,
+    "model_sensitivity_hundredths": [
+      20,
+      22,
+      24,
+      26,
+      28,
+      30,
+      32,
+      34,
+      36,
+      38,
+      40,
+      42,
+      44,
+      46,
+      48,
+      50,
+      52,
+      54,
+      56,
+      58,
+      60,
+      62,
+      64,
+      66,
+      68,
+      70
+    ]
+  },
+  "evaluation": {
+    "outer": "stratified_group_5fold_development_only",
+    "inner": "none_five_fold_development_only",
+    "primary_metric": "macro_iou_pothole_per_group",
+    "secondary_metrics": [
+      "f1",
+      "precision",
+      "recall",
+      "ap_continuous_score"
+    ],
+    "contrasts_pp": {
+      "RQ1": [
+        "M2-M1",
+        "M4-M3"
+      ],
+      "RQ2": [
+        "M3-M1",
+        "M4-M2"
+      ]
+    },
+    "paired_unit": "session_proxy_group",
+    "domain": "Veval_shared_per_session",
+    "vdepth_excludes_gt_and_scores": true,
+    "report_near_mm": 2,
+    "report_edge_px": 2,
+    "candidate_selection_rule": "v28_11A_equal_positive_scene_then_equal_model_weight_raw_iou_tau_0.50",
+    "candidate_selection_frozen": false,
+    "selection_rule_approved": true,
+    "candidate_tiebreak_approved": true,
+    "model_sensitivity_rule": "v28_D2_raw_macro_positive_iou_tie_nearest_0.50_then_lower"
+  },
+  "qc": {
+    "distance_nominal_m": 0.7,
+    "distance_tolerance_m": 0.02,
+    "distance_tolerance_status": "pending_pretest",
+    "fps": 15,
+    "t_candidates": [
+      15,
+      30,
+      60,
+      120
+    ],
+    "t_status": "pilot_uses_actual_frames_pending_e2_for_main",
+    "drift_metric": "P95_minus_P5_median_depth_center_roi_mm",
+    "drift_threshold_mm": 5.0,
+    "drift_threshold_status": "pending_e2",
+    "validity_coverage_target": 0.95,
+    "validity_coverage_status": "pretest_target_not_exclusion_rule",
+    "main_pretest_approvals": {
+      "vdepth": false,
+      "frames": false,
+      "drift": false,
+      "registration": false,
+      "active_area": false,
+      "c14": false
+    }
+  },
+  "resources": {
+    "row_block": 24,
+    "target_peak_mb": 800,
+    "threads": 1,
+    "random_seed_fixed": true
+  },
+  "safety": {
+    "allow_training": false,
+    "require_explicit_execute": true,
+    "require_new_or_resumable_run": true,
+    "allow_real_data_feature_extraction": false,
+    "allow_network": false,
+    "dry_run_only_default": true,
+    "allow_aggregate": false
+  },
+  "notes": {
+    "pilot_identity_warning": "main locked until physical identities verified",
+    "main_activation_blocked": true,
+    "e2_status": "pending_user_decision"
+  }
+}

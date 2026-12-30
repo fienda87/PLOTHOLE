@@ -1,0 +1,12 @@
+session_id,physical_hole_id,identity_verified,role,primary_session,unit,path_rel,frames_actual,depth_unit,label_version,calibration_source,status
+L01,UNKNOWN_L01,false,pilot,true,session_proxy,pilot data/L01_ITK,30,mm,manual_old,K.npy,diagnostic_only_identity_unverified
+L02,UNKNOWN_L02,false,pilot,true,session_proxy,pilot data/L02_ITK,30,mm,manual_old,K.npy,diagnostic_only_identity_unverified
+L03,UNKNOWN_L03,false,pilot,true,session_proxy,pilot data/L03_ITK,27,mm,manual_old,K.npy,diagnostic_only_identity_unverified
+L04,UNKNOWN_L04,false,pilot,true,session_proxy,pilot data/L04_ITK,27,mm,manual_old,K.npy,diagnostic_only_identity_unverified
+L06,UNKNOWN_L06,false,pilot,true,session_proxy,pilot data/L06_ITK,27,mm,manual_old,K.npy,diagnostic_only_identity_unverified
+L08,UNKNOWN_L08,false,pilot,true,session_proxy,pilot data/L08_ITK,27,mm,manual_old,K.npy,diagnostic_only_identity_unverified
+L09,UNKNOWN_L09,false,pilot,true,session_proxy,L09_ITK,27,mm,manual_old,K.npy,diagnostic_only_identity_unverified
+L10,UNKNOWN_L10,false,pilot,true,session_proxy,pilot data/L10_ITK,27,mm,manual_old,K.npy,diagnostic_only_identity_unverified
+L12,UNKNOWN_L12,false,pilot,true,session_proxy,pilot data/L12_ITK,27,mm,manual_old,K.npy,diagnostic_only_identity_unverified
+L13,UNKNOWN_L13,false,pilot,true,session_proxy,L13_ITK,27,mm,manual_old,K.npy,diagnostic_only_identity_unverified
+L14,UNKNOWN_L14,false,pilot,true,session_proxy,pilot data/L14_ITK,27,mm,manual_old,K.npy,diagnostic_only_identity_unverified
