@@ -32,12 +32,6 @@ from datetime import datetime
 
 import numpy as np
 
-import depthai as dai
-
-RGB = dai.CameraBoardSocket.CAM_A
-LEFT = dai.CameraBoardSocket.CAM_B
-RIGHT = dai.CameraBoardSocket.CAM_C
-
 DEFAULT_CONFIG = os.path.join("config", "acquisition-2026-12-03.json")
 
 # Gerbang mutu, dikalibrasi dari E2 2026-12-14 (6 run).
@@ -95,6 +89,11 @@ def quality_gate(stack_mm, K):
 
 def build_pipeline(cfg):
     """Bangun pipeline tanpa menyentuh device (hindari getDefaultDevice sebelum start)."""
+    import depthai as dai
+
+    RGB = dai.CameraBoardSocket.CAM_A
+    LEFT = dai.CameraBoardSocket.CAM_B
+    RIGHT = dai.CameraBoardSocket.CAM_C
     p = dai.Pipeline()
     cam_rgb = p.create(dai.node.Camera).build(RGB)
     left = p.create(dai.node.Camera).build(LEFT)
@@ -124,6 +123,9 @@ def build_pipeline(cfg):
 
 
 def main():
+    import depthai as dai
+
+    RGB = dai.CameraBoardSocket.CAM_A
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--frames", type=int, default=30)

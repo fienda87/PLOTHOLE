@@ -7,8 +7,10 @@ Jalankan: python app.py
 from __future__ import annotations
 
 import json
+import csv
 import os
 import subprocess
+import sys
 import time
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
@@ -17,15 +19,155 @@ from datetime import datetime
 import cv2
 import numpy as np
 
-import depthai as dai
 from PySide6 import QtCore, QtGui, QtWidgets
-import pyqtgraph as pg
 import pyqtgraph.opengl as gl
-
-from capture import DEFAULT_CONFIG, RGB, build_pipeline, load_config
+from capture import DEFAULT_CONFIG, build_pipeline, load_config
 from pothole import fit_plane_ransac, pointcloud_from_depth
 
 PIXELS = [1, 2, 4, 8, 16, 32]
+MANIFEST_COLUMNS = [
+    "session_id", "physical_hole_id", "identity_verified", "role", "primary_session",
+    "unit", "path_rel", "frames_actual", "depth_unit", "label_version",
+    "calibration_source", "status", "scene_id", "road_id", "scene_type",
+    "surface_category", "hole_id", "negative_confirmed", "annotation_flag",
+    "review_status", "split", "fold",
+]
+
+
+def capture_identity(identity: dict) -> str | None:
+    required = ("road_id", "scene_id", "session_id")
+    if any(not str(identity.get(key, "")).strip() for key in required):
+        return "road_id, scene_id, dan session_id wajib diisi"
+    if identity.get("scene_type") not in {"positive", "negative"}:
+        return "Jenis adegan wajib dipilih"
+    if identity.get("scene_type") == "positive" and not str(identity.get("hole_id", "")).strip():
+        return "hole_id wajib untuk adegan positif"
+    if identity.get("scene_type") == "positive":
+        try:
+            if float(identity.get("physical_depth_mm", "")) <= 20:
+                return "Calon positif harus terukur lebih dari 20 mm"
+        except (TypeError, ValueError):
+            return "Kedalaman fisik positif wajib terukur dalam mm"
+        if not identity.get("identity_verified"):
+            return "Verifikasi identitas lubang fisik wajib"
+    if identity.get("scene_type") == "negative":
+        if not identity.get("negative_confirmed"):
+            return "Konfirmasi manual area negatif wajib"
+        if identity.get("surface_category") not in {"intact", "rough", "flat_patch", "thin_crack"}:
+            return "Kategori permukaan negatif wajib dipilih"
+    return None
+
+
+def ensure_unused_output(path: str) -> None:
+    if os.path.exists(path) and os.listdir(path):
+        raise FileExistsError(f"Folder rekaman sudah berisi berkas: {path}")
+
+
+def identity_exists(data_root: str, identity: dict) -> bool:
+    if not os.path.isdir(data_root):
+        return False
+    for folder, _, files in os.walk(data_root):
+        if "meta.json" not in files:
+            continue
+        try:
+            with open(os.path.join(folder, "meta.json"), encoding="utf-8") as stream:
+                saved = json.load(stream).get("identity", {})
+        except (OSError, json.JSONDecodeError):
+            continue
+        if (saved.get("session_id") == identity["session_id"] or
+                saved.get("scene_id") == identity["scene_id"] or
+                identity.get("hole_id") and saved.get("hole_id") == identity["hole_id"]):
+            return True
+    return False
+
+
+def interrupted_record_status(got: int, wanted: int) -> str:
+    return f"ERROR rekaman terputus: {got}/{wanted} bingkai"
+
+
+def manifest_row(meta: dict, path_rel: str, identity: dict) -> dict:
+    return dict(
+        session_id=identity["session_id"],
+        physical_hole_id=identity.get("hole_id", ""),
+        identity_verified="true" if identity.get("identity_verified") else "false",
+        role="main", primary_session="true", unit="scene", path_rel=path_rel,
+        frames_actual=meta.get("frames", ""), depth_unit="mm", label_version=meta.get("label_version", ""),
+        calibration_source="depthai_device", status=meta.get("status", "captured"),
+        scene_id=identity["scene_id"], road_id=identity["road_id"],
+        scene_type=identity["scene_type"], surface_category=identity.get("surface_category", ""),
+        hole_id=identity.get("hole_id", ""),
+        negative_confirmed="1" if identity.get("negative_confirmed") else "0",
+        annotation_flag=meta.get("annotation_flag", "0"),
+        review_status=meta.get("review_status", "pending_review"), split="", fold="",
+    )
+
+
+def write_manifest(path: str, rows: list[dict]) -> None:
+    session_ids = [str(row.get("session_id", "")).strip() for row in rows]
+    scene_ids = [str(row.get("scene_id", "")).strip() for row in rows]
+    if any(not value for value in session_ids + scene_ids):
+        raise ValueError("session_id dan scene_id wajib diisi sebelum ekspor")
+    if len(set(session_ids)) != len(session_ids) or len(set(scene_ids)) != len(scene_ids):
+        raise ValueError("session_id atau scene_id duplikat")
+    with open(path, "x", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=MANIFEST_COLUMNS, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def validate_model_bundle(bundle: dict) -> list[str]:
+    errors = []
+    if bundle.get("schema_version") != 1 or bundle.get("methodology_version") != 28:
+        errors.append("versi paket tidak cocok")
+    if bundle.get("is_example") or bundle.get("status") != "ready":
+        errors.append("paket contoh atau belum siap")
+    baseline = bundle.get("baseline", {}).get("threshold_mm")
+    if not isinstance(baseline, (int, float)) or not np.isfinite(baseline) or baseline <= 0:
+        errors.append("ambang baseline mm belum valid")
+    if bundle.get("main_probability_threshold") != 0.5 or bundle.get("probability_operator") != ">=":
+        errors.append("ambang probabilitas utama tidak cocok")
+    if bundle.get("units") != {"h_mm": "mm", "theta_deg": "deg", "kappa": "1",
+                                "R_mm": "mm", "sigma_z_mm": "mm", "baseline_threshold": "mm"}:
+        errors.append("satuan fitur atau baseline tidak cocok")
+    expected = {"M1": ["h_mm"], "M2": ["h_mm", "theta_deg", "kappa", "R_mm"],
+                "M3": ["h_mm", "sigma_z_mm"],
+                "M4": ["h_mm", "theta_deg", "kappa", "R_mm", "sigma_z_mm"]}
+    models = bundle.get("models", {})
+    for name, order in expected.items():
+        model = models.get(name, {})
+        if model.get("feature_order") != order:
+            errors.append(f"{name}: urutan fitur tidak cocok")
+        count = len(order)
+        for key in ("mean", "scale", "weights"):
+            value = model.get(key)
+            if not isinstance(value, list) or len(value) != count:
+                errors.append(f"{name}: dimensi {key} tidak cocok")
+                continue
+            if not all(isinstance(x, (int, float)) and np.isfinite(x) for x in value):
+                errors.append(f"{name}: {key} tidak berhingga")
+            if key == "scale" and any(x <= 0 for x in value):
+                errors.append(f"{name}: skala harus positif")
+        if not isinstance(model.get("intercept"), (int, float)) or not np.isfinite(model["intercept"]):
+            errors.append(f"{name}: intercept belum valid")
+        threshold = model.get("sensitivity_threshold")
+        if not isinstance(threshold, (int, float)) or not 0 <= threshold <= 1:
+            errors.append(f"{name}: ambang sensitivitas belum valid")
+    return errors
+
+
+def read_model_bundle(path: str) -> tuple[dict | None, list[str]]:
+    try:
+        with open(path, encoding="utf-8") as stream:
+            bundle = json.load(stream)
+    except (OSError, json.JSONDecodeError) as error:
+        return None, [f"paket tidak dapat dibaca: {error}"]
+    return bundle, validate_model_bundle(bundle)
+
+
+def prediction_view(results: dict, mode: str) -> dict:
+    if mode not in {"raw", "pp"}:
+        raise ValueError("mode harus raw atau pp")
+    return {method: item.get(mode) for method, item in results.items()}
 
 
 def sigma_rows(frames_uint16: np.ndarray, fx: float) -> list[tuple[int, float, float, float]]:
@@ -47,7 +189,8 @@ def sigma_rows(frames_uint16: np.ndarray, fx: float) -> list[tuple[int, float, f
 
 
 def save_capture(out: str, frames: list[np.ndarray], rgb, K: np.ndarray, cfg: dict,
-                 distance: float | None, note: str) -> dict:
+                 distance: float | None, note: str, identity: dict | None = None) -> dict:
+    ensure_unused_output(out)
     os.makedirs(out, exist_ok=True)
     stack = np.stack(frames)
     mm = stack.astype(np.float32)
@@ -76,7 +219,9 @@ def save_capture(out: str, frames: list[np.ndarray], rgb, K: np.ndarray, cfg: di
                 valid_ratio=float(np.isfinite(med).mean()),
                 depth_median_mm=float(np.nanmedian(med)),
                 std_median_mm=float(np.nanmedian(std)),
-                git_commit=commit, timestamp=datetime.now().isoformat(timespec="seconds"))
+                git_commit=commit, timestamp=datetime.now().isoformat(timespec="seconds"),
+                identity=identity or {}, status="captured", review_status="pending_review",
+                label_version="rgb-polygon-v2", annotation_flag="0")
     with open(os.path.join(out, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
     pts = pointcloud_from_depth(med / 1000.0, meta["fx"], meta["fy"], meta["cx"], meta["cy"])
@@ -110,8 +255,8 @@ class Worker(QtCore.QThread):
         self._rec = None  # (out, n, distance, note)
         self._pool = ThreadPoolExecutor(max_workers=1)  # simpan tidak blok preview
 
-    def _finish_save(self, out, frames, rgb, K, distance, note):
-        meta = save_capture(out, frames, rgb, K, dict(self.cfg), distance, note)
+    def _finish_save(self, out, frames, rgb, K, distance, note, identity):
+        meta = save_capture(out, frames, rgb, K, dict(self.cfg), distance, note, identity)
         rows = sigma_rows(np.stack(frames), float(K[0, 0]))
         return out, meta, rows
 
@@ -125,23 +270,25 @@ class Worker(QtCore.QThread):
         self.status.emit("Rekam selesai")
         self.recorded.emit(out, meta, rows)
 
-    def request_record(self, out: str, n: int, distance, note: str):
-        self._rec = (out, n, distance, note)
+    def request_record(self, out: str, n: int, distance, note: str, identity: dict):
+        self._rec = (out, n, distance, note, identity)
 
     def stop(self):
         self._stop = True
 
     def run(self):
+        rec_frames: list[np.ndarray] = []
         try:
+            import depthai as dai
+
             p, depth_out, rgb_out = build_pipeline(self.cfg)
             dq = depth_out.createOutputQueue(maxSize=8, blocking=False)
             rq = rgb_out.createOutputQueue(maxSize=4, blocking=False)
-            rec_frames: list[np.ndarray] = []
             rec_rgb = None
             with p:
                 p.start()
                 calib = p.getDefaultDevice().readCalibration()
-                K = np.array(calib.getCameraIntrinsics(RGB, self.cfg["rgb_size"][0],
+                K = np.array(calib.getCameraIntrinsics(dai.CameraBoardSocket.CAM_A, self.cfg["rgb_size"][0],
                              self.cfg["rgb_size"][1], keepAspectRatio=True))
                 self.status.emit("Kamera aktif")
                 print("[app] kamera aktif", flush=True)
@@ -160,12 +307,12 @@ class Worker(QtCore.QThread):
                             rec_frames.append(np.array(dmsg.getFrame(), dtype=np.uint16, copy=True))
                         if rgb is not None:
                             rec_rgb = rgb
-                        out, n, distance, note = self._rec
+                        out, n, distance, note, identity = self._rec
                         self.progress.emit(len(rec_frames), n)
                         if len(rec_frames) >= n:
                             self.status.emit(f"Menyimpan {out} ...")
                             fut = self._pool.submit(self._finish_save, out, rec_frames,
-                                                     rec_rgb, K, distance, note)
+                                                     rec_rgb, K, distance, note, identity)
                             fut.add_done_callback(self._saved)
                             rec_frames, rec_rgb, self._rec = [], None, None
                     now = time.time()
@@ -177,8 +324,15 @@ class Worker(QtCore.QThread):
                         last_emit = now
                     else:
                         time.sleep(0.005)
+                if self._rec is not None:
+                    _, n, _, _, _ = self._rec
+                    self.status.emit(interrupted_record_status(len(rec_frames), n))
+                    self._rec = None
         except Exception as e:
             import traceback; traceback.print_exc()
+            if self._rec is not None:
+                self.status.emit(interrupted_record_status(len(rec_frames), self._rec[1]))
+                self._rec = None
             self.status.emit(f"ERROR: {e}")
 
 
@@ -197,43 +351,125 @@ def to_qimage(bgr: np.ndarray) -> QtGui.QImage:
 
 
 class Main(QtWidgets.QMainWindow):
-    def __init__(self):
+    def __init__(self, connect_device: bool = True):
         super().__init__()
         self.setWindowTitle("OAK-D Lite - Capture Skripsi")
         self.cfg = load_config(DEFAULT_CONFIG)
         self.worker = Worker(self.cfg)
         self._last_depth = None
         self._last_K = None
+        self._segment_cache = None
         self._build_ui()
         self.worker.frame.connect(self.on_frame)
-        self.worker.status.connect(self.statusBar().showMessage)
+        self.worker.status.connect(self.on_worker_status)
         self.worker.recorded.connect(self.on_recorded)
         self.worker.progress.connect(self.on_progress)
-        self.worker.start()
+        if connect_device:
+            self.worker.start()
+        else:
+            self.statusBar().showMessage("Mode tanpa perangkat")
 
     def _build_ui(self):
+        self.tabs = QtWidgets.QTabWidget()
         root = QtWidgets.QWidget()
-        self.setCentralWidget(root)
+        self.tabs.addTab(root, "Akuisisi Data")
+        self.tabs.addTab(self._build_segmentation_page(), "Segmentasi")
+        self.tabs.currentChanged.connect(self._on_tab_changed)
+        self.setCentralWidget(self.tabs)
         lay = QtWidgets.QHBoxLayout(root)
+        lay.setContentsMargins(12, 12, 12, 12)
+        lay.setSpacing(14)
 
-        left = QtWidgets.QVBoxLayout()
-        lay.addLayout(left, 3)
-        views = QtWidgets.QHBoxLayout()
-        left.addLayout(views, 1)
+        preview_column = QtWidgets.QVBoxLayout()
+        lay.addLayout(preview_column, 3)
+        preview_group = QtWidgets.QGroupBox("Pratinjau langsung")
+        views = QtWidgets.QHBoxLayout(preview_group)
         self.rgb_label = QtWidgets.QLabel(alignment=QtCore.Qt.AlignCenter)
         self.depth_label = QtWidgets.QLabel(alignment=QtCore.Qt.AlignCenter)
-        for lab in (self.rgb_label, self.depth_label):
-            lab.setMinimumSize(320, 240)
-            lab.setStyleSheet("background:#111;color:#888;")
-        rgb_box = QtWidgets.QVBoxLayout(); rgb_box.addWidget(QtWidgets.QLabel("RGB")); rgb_box.addWidget(self.rgb_label,1)
-        dep_box = QtWidgets.QVBoxLayout(); dep_box.addWidget(QtWidgets.QLabel("Depth")); dep_box.addWidget(self.depth_label,1)
-        views.addLayout(rgb_box,1); views.addLayout(dep_box,1)
+        self.rgb_label.setMinimumSize(260, 190)
+        self.depth_label.setMinimumSize(260, 190)
+        for label in (self.rgb_label, self.depth_label):
+            label.setStyleSheet("background:#171717;color:#aaa;border:1px solid #444")
+        rgb_box = QtWidgets.QVBoxLayout()
+        rgb_box.addWidget(QtWidgets.QLabel("RGB acuan"))
+        rgb_box.addWidget(self.rgb_label, 1)
+        depth_box = QtWidgets.QVBoxLayout()
+        depth_box.addWidget(QtWidgets.QLabel("Kedalaman"))
+        depth_box.addWidget(self.depth_label, 1)
+        cloud_box = QtWidgets.QVBoxLayout()
+        cloud_box.addWidget(QtWidgets.QLabel("Point cloud"))
+        self.glw = gl.GLViewWidget()
+        self.glw.opts["distance"] = 2.5
+        self.glw.setMinimumSize(260, 190)
+        self.glw.setStyleSheet("background:#171717;border:1px solid #444")
+        grid = gl.GLGridItem()
+        grid.scale(0.2, 0.2, 0.2)
+        self.glw.addItem(grid)
+        axis = gl.GLAxisItem()
+        axis.setSize(0.3, 0.3, 0.3)
+        self.glw.addItem(axis)
+        self.scatter = gl.GLScatterPlotItem(size=2, color=(0.2, 0.8, 1.0, 0.8))
+        self.glw.addItem(self.scatter)
+        cloud_box.addWidget(self.glw, 1)
+        views.addLayout(rgb_box, 1)
+        views.addLayout(depth_box, 1)
+        views.addLayout(cloud_box, 1)
+        preview_column.addWidget(preview_group, 1)
+        self.metrics = QtWidgets.QPlainTextEdit()
+        self.metrics.setReadOnly(True)
+        self.metrics.setMaximumHeight(105)
+        self.metrics.setPlaceholderText("Diagnostik pratinjau muncul setelah perangkat tersambung.")
+        preview_column.addWidget(self.metrics)
 
-        ctrl = QtWidgets.QGroupBox("Rekam")
-        form = QtWidgets.QFormLayout(ctrl)
+        controls_scroll = QtWidgets.QScrollArea()
+        controls_scroll.setWidgetResizable(True)
+        controls = QtWidgets.QWidget()
+        controls_scroll.setWidget(controls)
+        control_column = QtWidgets.QVBoxLayout(controls)
+        lay.addWidget(controls_scroll, 2)
+
+        identity_group = QtWidgets.QGroupBox("Identitas adegan")
+        self.identity_form = QtWidgets.QFormLayout(identity_group)
+        identity_form = self.identity_form
+        identity_form.setFieldGrowthPolicy(QtWidgets.QFormLayout.ExpandingFieldsGrow)
         self.out_edit = QtWidgets.QLineEdit(self._suggest_name())
-        self.frames_spin = QtWidgets.QSpinBox(); self.frames_spin.setRange(1, 300); self.frames_spin.setValue(30)
-        self.dist_spin = QtWidgets.QDoubleSpinBox(); self.dist_spin.setRange(0, 10); self.dist_spin.setDecimals(2); self.dist_spin.setValue(0.70)
+        self.identity_fields = {key: QtWidgets.QLineEdit() for key in
+                                ("road_id", "scene_id", "session_id", "hole_id")}
+        self.identity_fields["hole_id"].setPlaceholderText("Khusus adegan positif")
+        self.physical_depth_edit = QtWidgets.QLineEdit()
+        self.physical_depth_edit.setPlaceholderText("Kedalaman calon positif dalam mm")
+        self.scene_type = QtWidgets.QComboBox()
+        self.scene_type.addItem("Pilih jenis adegan", "")
+        self.scene_type.addItem("Positif", "positive")
+        self.scene_type.addItem("Negatif", "negative")
+        self.scene_type.currentIndexChanged.connect(self._update_scene_fields)
+        self.surface_category = QtWidgets.QComboBox()
+        for label, value in (("Pilih permukaan negatif", ""), ("Utuh", "intact"),
+                             ("Kasar", "rough"), ("Tambalan rata", "flat_patch"),
+                             ("Retak tipis", "thin_crack")):
+            self.surface_category.addItem(label, value)
+        self.negative_confirmed = QtWidgets.QCheckBox("Konfirmasi area ini benar-benar tanpa lubang")
+        self.identity_verified = QtWidgets.QCheckBox("ID lubang fisik sudah diverifikasi")
+        for key, label in (("road_id", "ID ruas"), ("scene_id", "ID adegan"),
+                           ("session_id", "ID sesi"), ("hole_id", "ID lubang")):
+            identity_form.addRow(label, self.identity_fields[key])
+        identity_form.addRow("Jenis adegan", self.scene_type)
+        identity_form.addRow("Kedalaman positif (mm)", self.physical_depth_edit)
+        identity_form.addRow("Kategori negatif", self.surface_category)
+        identity_form.addRow("", self.negative_confirmed)
+        identity_form.addRow("", self.identity_verified)
+        control_column.addWidget(identity_group)
+
+        record_group = QtWidgets.QGroupBox("Perekaman")
+        form = QtWidgets.QFormLayout(record_group)
+        form.setFieldGrowthPolicy(QtWidgets.QFormLayout.ExpandingFieldsGrow)
+        self.frames_spin = QtWidgets.QSpinBox()
+        self.frames_spin.setRange(1, 300)
+        self.frames_spin.setValue(30)
+        self.dist_spin = QtWidgets.QDoubleSpinBox()
+        self.dist_spin.setRange(0, 10)
+        self.dist_spin.setDecimals(2)
+        self.dist_spin.setValue(0.70)
         self.note_edit = QtWidgets.QLineEdit()
         self.delay_chk = QtWidgets.QCheckBox("Tunda 3 detik sebelum rekam")
         self.delay_chk.setChecked(True)
@@ -241,51 +477,167 @@ class Main(QtWidgets.QMainWindow):
         self.btn_rec.clicked.connect(self.start_record)
         self.btn_snap = QtWidgets.QPushButton("Snapshot")
         self.btn_snap.clicked.connect(self.save_snapshot)
-        self.btn_open = QtWidgets.QPushButton()
-        self.btn_open.setIcon(self.style().standardIcon(QtWidgets.QStyle.SP_DirOpenIcon))
-        self.btn_open.setToolTip("Buka folder data")
-        self.btn_open.setFixedWidth(36)
+        self.btn_manifest = QtWidgets.QPushButton("Ekspor manifest")
+        self.btn_manifest.clicked.connect(self._export_manifest)
+        self.btn_annotate = QtWidgets.QPushButton("Anotasi RGB")
+        self.btn_annotate.clicked.connect(self._open_annotation)
+        self.btn_open = QtWidgets.QPushButton("Buka folder")
         self.btn_open.clicked.connect(self.open_folder)
-        out_row = QtWidgets.QHBoxLayout()
-        out_row.addWidget(self.out_edit, 1)
-        out_row.addWidget(self.btn_open)
-        btn_row = QtWidgets.QHBoxLayout()
-        btn_row.addWidget(self.btn_rec, 1)
-        btn_row.addWidget(self.btn_snap)
-        self.prog = QtWidgets.QProgressBar(); self.prog.setRange(0, 30)
-        self.ready_label = QtWidgets.QLabel("Status: menunggu data")
-        self.ready_label.setStyleSheet("padding:4px;border-radius:4px;background:#555;color:#fff;")
-        form.addRow("Folder keluar", out_row)
-        form.addRow("Frame", self.frames_spin)
-        form.addRow("Jarak (m)", self.dist_spin)
+        form.addRow("Folder sesi", self.out_edit)
+        form.addRow("Frame (kandidat B02)", self.frames_spin)
+        form.addRow("Jarak nominal (m)", self.dist_spin)
         form.addRow("Catatan", self.note_edit)
         form.addRow("", self.delay_chk)
-        form.addRow(btn_row)
+        control_column.addWidget(record_group)
+        actions = QtWidgets.QHBoxLayout()
+        actions.addWidget(self.btn_rec, 1)
+        actions.addWidget(self.btn_annotate)
+        actions.addWidget(self.btn_manifest)
+        control_column.addLayout(actions)
+        utilities = QtWidgets.QHBoxLayout()
+        utilities.addWidget(self.btn_snap)
+        utilities.addWidget(self.btn_open)
+        control_column.addLayout(utilities)
+        self.btn_annotate.setEnabled(False)
+        self.prog = QtWidgets.QProgressBar()
+        self.prog.setRange(0, 30)
         form.addRow(self.prog)
+        self.ready_label = QtWidgets.QLabel("Status akuisisi menunggu perangkat")
+        self.ready_label.setWordWrap(True)
         form.addRow(self.ready_label)
-        left.addWidget(ctrl)
+        control_column.addStretch(1)
         self.dist_spin.valueChanged.connect(self._auto_name)
         self.note_edit.textChanged.connect(self._auto_name)
-
-        right = QtWidgets.QVBoxLayout()
-        lay.addLayout(right, 2)
-        self.glw = gl.GLViewWidget()
-        self.glw.opts["distance"] = 2.5
-        self.glw.setMinimumSize(360, 320)
-        g = gl.GLGridItem(); g.scale(0.2, 0.2, 0.2); self.glw.addItem(g)
-        ax = gl.GLAxisItem(); ax.setSize(0.3, 0.3, 0.3); self.glw.addItem(ax)
-        self.scatter = gl.GLScatterPlotItem(size=2, color=(0.2, 0.8, 1.0, 0.8))
-        self.glw.addItem(self.scatter)
-        right.addWidget(self.glw, 2)
-
-        self.metrics = QtWidgets.QPlainTextEdit(); self.metrics.setReadOnly(True)
-        self.metrics.setMaximumBlockCount(200)
-        self.metrics.setStyleSheet("font-family:Consolas,monospace;font-size:12px;")
-        right.addWidget(self.metrics, 1)
-        self.statusBar().showMessage("Menghubungkan kamera...")
+        self._update_scene_fields()
         self._countdown = 0
         self._timer = QtCore.QTimer(self)
         self._timer.timeout.connect(self._tick_countdown)
+
+    def _update_scene_fields(self):
+        positive = self.scene_type.currentData() == "positive"
+        negative = self.scene_type.currentData() == "negative"
+        for widget in (self.identity_fields["hole_id"], self.physical_depth_edit, self.identity_verified):
+            widget.setVisible(positive)
+            label = self.identity_form.labelForField(widget)
+            if label is not None:
+                label.setVisible(positive)
+        for widget in (self.surface_category, self.negative_confirmed):
+            widget.setVisible(negative)
+            label = self.identity_form.labelForField(widget)
+            if label is not None:
+                label.setVisible(negative)
+
+    def _build_segmentation_page(self):
+        page = QtWidgets.QWidget()
+        layout = QtWidgets.QVBoxLayout(page)
+        controls = QtWidgets.QHBoxLayout()
+        self.compare_mode = QtWidgets.QComboBox()
+        self.compare_mode.addItems(["Compare All", "Single method"])
+        self.raw_pp_mode = QtWidgets.QComboBox()
+        self.raw_pp_mode.addItems(["Raw", "PP"])
+        self.raw_pp_mode.currentIndexChanged.connect(self._set_segment_view)
+        self.capture_segment_button = QtWidgets.QPushButton("Capture & Segment")
+        self.capture_segment_button.clicked.connect(self._segment_unavailable)
+        self.load_bundle_button = QtWidgets.QPushButton("Periksa paket model")
+        self.load_bundle_button.clicked.connect(self._check_bundle)
+        controls.addWidget(self.compare_mode)
+        controls.addWidget(self.raw_pp_mode)
+        controls.addWidget(self.capture_segment_button)
+        controls.addWidget(self.load_bundle_button)
+        layout.addLayout(controls)
+        self.segment_status = QtWidgets.QLabel(
+            "Belum ada paket model final. Metode ditampilkan sebagai belum tersedia.")
+        layout.addWidget(self.segment_status)
+        grid = QtWidgets.QGridLayout()
+        self.segment_panels = {}
+        for index, name in enumerate(("RGB", "Baseline", "M1", "M2", "M3", "M4")):
+            panel = QtWidgets.QLabel(f"{name}\nBelum tersedia")
+            panel.setAlignment(QtCore.Qt.AlignCenter)
+            panel.setMinimumSize(180, 130)
+            panel.setStyleSheet("background:#171717;color:#bbb;border:1px solid #444;padding:8px")
+            grid.addWidget(panel, index // 3, index % 3)
+            self.segment_panels[name] = panel
+        layout.addLayout(grid, 1)
+        return page
+
+    def _segment_unavailable(self):
+        self.segment_status.setText("Metode belum tersedia karena paket model final belum siap.")
+
+    def _on_tab_changed(self, index):
+        if index == 1:
+            self.compare_mode.setCurrentText("Compare All")
+            self.raw_pp_mode.setCurrentText("Raw")
+
+    def _check_bundle(self):
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Pilih bundle JSON", "", "JSON (*.json)")
+        if not path:
+            return
+        _, errors = read_model_bundle(path)
+        self.segment_status.setText("Paket siap diperiksa lebih lanjut." if not errors else
+                                    "Metode belum tersedia: " + "; ".join(errors))
+
+    def _open_annotation(self):
+        folder = getattr(self, "_last_saved", None)
+        if not folder:
+            self.statusBar().showMessage("Rekam sesi dahulu untuk anotasi RGB")
+            return
+        identity = getattr(self, "_last_identity", {})
+        scene_type = identity.get("scene_type", "positive")
+        args = [sys.executable, os.path.join(os.path.dirname(__file__), "annotate.py"),
+                "edit", folder, scene_type or "positive"]
+        if scene_type == "negative" and identity.get("negative_confirmed"):
+            args.append("--negative-confirmed")
+        subprocess.Popen(args)
+        self.statusBar().showMessage("Editor anotasi RGB dibuka")
+
+    def _set_segment_view(self):
+        if self._segment_cache is None:
+            return
+        mode = self.raw_pp_mode.currentText().lower()
+        visible = prediction_view(self._segment_cache, mode)
+        for name, panel in self.segment_panels.items():
+            if name == "RGB":
+                continue
+            panel.setText(f"{name}\n{'hasil tersimpan' if visible.get(name) is not None else 'belum tersedia'}")
+
+    def _record_identity(self):
+        identity = {key: field.text().strip() for key, field in self.identity_fields.items()}
+        identity.update(scene_type=self.scene_type.currentData(),
+                        surface_category=self.surface_category.currentData(),
+                        physical_depth_mm=self.physical_depth_edit.text().strip(),
+                        negative_confirmed=self.negative_confirmed.isChecked(),
+                        identity_verified=self.identity_verified.isChecked())
+        return identity
+
+    def _identity_duplicate(self, identity):
+        return identity_exists(os.path.abspath("data"), identity)
+
+    def _export_manifest(self):
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(
+            self, "Ekspor manifest A+", "manifest.csv", "CSV (*.csv)")
+        if not path:
+            return
+        rows = []
+        data_root = os.path.abspath("data")
+        if os.path.isdir(data_root):
+            for folder, _, files in os.walk(data_root):
+                if "meta.json" not in files:
+                    continue
+                try:
+                    with open(os.path.join(folder, "meta.json"), encoding="utf-8") as stream:
+                        meta = json.load(stream)
+                except (OSError, json.JSONDecodeError):
+                    continue
+                identity = meta.get("identity", {})
+                if capture_identity(identity) is None:
+                    relative = os.path.relpath(folder, os.path.dirname(os.path.abspath(__file__)))
+                    rows.append(manifest_row(meta, relative.replace("\\", "/"), identity))
+        try:
+            write_manifest(path, rows)
+        except (OSError, ValueError) as error:
+            self.statusBar().showMessage(f"Ekspor manifest gagal: {error}")
+            return
+        self.statusBar().showMessage(f"Manifest diekspor: {path}. Label belum tentu berstatus frozen untuk loader main_pending.")
 
     def _suggest_name(self):
         dist = getattr(self, "dist_spin", None)
@@ -332,6 +684,19 @@ class Main(QtWidgets.QMainWindow):
     def start_record(self):
         out = self.out_edit.text().strip() or self._suggest_name()
         self.out_edit.setText(out)
+        identity = self._record_identity()
+        error = capture_identity(identity)
+        if error:
+            self.statusBar().showMessage(error)
+            return
+        if self._identity_duplicate(identity):
+            self.statusBar().showMessage("session_id atau scene_id sudah dipakai")
+            return
+        try:
+            ensure_unused_output(out)
+        except FileExistsError:
+            self.statusBar().showMessage("Folder keluaran sudah berisi berkas")
+            return
         n = self.frames_spin.value()
         if not out:
             self.statusBar().showMessage("Folder keluar kosong"); return
@@ -358,7 +723,7 @@ class Main(QtWidgets.QMainWindow):
         dist = self.dist_spin.value() or None
         note = self.note_edit.text().strip()
         self.statusBar().showMessage("Merekam...")
-        self.worker.request_record(out, n, dist, note)
+        self.worker.request_record(out, n, dist, note, self._record_identity())
 
     @QtCore.Slot(object, object, object)
     def on_frame(self, rgb, depth_mm, K):
@@ -390,34 +755,31 @@ class Main(QtWidgets.QMainWindow):
                 self._tilt_t = now
             tilt = getattr(self, "_tilt", None)
             target = self.dist_spin.value() * 1000.0
-            dist_ok = abs(med - target) <= target * 0.10 if target > 0 else False
-            vr_ok = vr >= 0.60
-            tilt_ok = tilt is not None and tilt < 5.0
-            ready = dist_ok and vr_ok and tilt_ok
-            if ready:
-                self.ready_label.setText(
-                    f"SIAP REKAM | median {med:.0f} mm ~ target {target:.0f} mm | valid {vr:.2f} | miring {tilt:.1f} deg")
-                self.ready_label.setStyleSheet("padding:4px;border-radius:4px;background:#1b7f3a;color:#fff;")
-            else:
-                alasan = []
-                if not dist_ok: alasan.append(f"median {med:.0f}mm != {target:.0f}mm")
-                if not vr_ok: alasan.append(f"valid {vr:.2f} < 0.60")
-                if not tilt_ok:
-                    alasan.append("miring > 5 deg" if tilt is not None else "bidang belum terdeteksi")
-                self.ready_label.setText("BELUM SIAP | " + "; ".join(alasan))
-                self.ready_label.setStyleSheet("padding:4px;border-radius:4px;background:#8a2b2b;color:#fff;")
+            self.ready_label.setText(
+                f"Catatan pratinjau | kedalaman {med:.0f} mm, target nominal {target:.0f} mm, "
+                f"valid {vr:.2f}, kemiringan {tilt:.1f}°; tinjau manual, bukan gerbang lulus"
+                if tilt is not None else
+                f"Catatan pratinjau | kedalaman {med:.0f} mm, target nominal {target:.0f} mm, "
+                f"valid {vr:.2f}; bidang belum terdeteksi, tinjau manual")
+            self.ready_label.setStyleSheet("padding:4px;border-radius:4px;background:#555;color:#fff;")
             tilt_s = f"{tilt:.1f}" if tilt is not None else "-"
             self.metrics.setPlainText(
                 f"valid_ratio   {vr:.3f}\n"
                 f"median_mm     {med:.1f}\n"
                 f"target_mm     {target:.0f}\n"
-                f"tilt_deg      {tilt_s}   (target < 5)\n"
+                f"tilt_deg      {tilt_s}   (kandidat §9.2, belum final)\n"
                 f"std_mm(frame) {std:.1f}\n"
                 f"fx            {float(K[0,0]):.2f}\n\n"
                 f"(std antar-frame dihitung setelah Rekam)")
 
     def on_progress(self, got, want):
         self.prog.setMaximum(want); self.prog.setValue(got)
+
+    @QtCore.Slot(str)
+    def on_worker_status(self, message):
+        self.statusBar().showMessage(message)
+        if message.startswith("ERROR"):
+            self.btn_rec.setEnabled(True)
 
     def _plane_tilt(self, pts, zmed):
         """Kemiringan sumbu optik vs bidang (deg, 0 = nadir). RANSAC cepat <=3000 titik."""
@@ -432,26 +794,38 @@ class Main(QtWidgets.QMainWindow):
         return float(np.degrees(np.arccos(min(abs(plane[0][2]), 1.0))))
 
     def _show_cloud(self, pts, max_pts=12000):
-        """Preview 3D live: pusatkan di median, warna kebiruan per kedalaman."""
         if len(pts) < 20:
             self.scatter.setData(pos=np.zeros((0, 3), np.float32))
             return
         if len(pts) > max_pts:
-            pts = pts[:: max(1, len(pts) // max_pts)]
-        p3 = (pts - np.median(pts, axis=0)).astype(np.float32)
-        z = p3[:, 2]
-        zn = (z - z.min()) / max(float(np.ptp(z)), 1e-6)
-        colors = np.empty((len(p3), 4), np.float32)
-        colors[:, 0] = zn
-        colors[:, 1] = 0.6
-        colors[:, 2] = 1.0 - zn
-        colors[:, 3] = 0.85
-        self.scatter.setData(pos=p3, color=colors, size=2)
+            pts = pts[::max(1, len(pts) // max_pts)]
+        centered = (pts - np.median(pts, axis=0)).astype(np.float32)
+        depth = centered[:, 2]
+        shade = (depth - depth.min()) / max(float(np.ptp(depth)), 1e-6)
+        colors = np.column_stack((shade, np.full(len(shade), 0.6), 1 - shade,
+                                  np.full(len(shade), 0.85))).astype(np.float32)
+        self.scatter.setData(pos=centered, color=colors, size=2)
 
     @QtCore.Slot(str, object, object)
     def on_recorded(self, folder, meta, rows):
         self.btn_rec.setEnabled(True)
+        self.btn_annotate.setEnabled(True)
         self._last_saved = os.path.abspath(folder)
+        self._last_identity = dict(meta.get("identity", {}))
+        self._segment_cache = None
+        for name, panel in self.segment_panels.items():
+            panel.setText(f"{name}\nHasil sesi sebelumnya dibersihkan")
+        rgb = cv2.imread(os.path.join(folder, "rgb.png"))
+        if rgb is not None:
+            self.segment_panels["RGB"].setPixmap(QtGui.QPixmap.fromImage(to_qimage(rgb)).scaled(
+                self.segment_panels["RGB"].size(), QtCore.Qt.KeepAspectRatio,
+                QtCore.Qt.SmoothTransformation))
+            self.segment_panels["RGB"].setText("")
+        med = np.load(os.path.join(folder, "depth_median.npy"))
+        K = np.load(os.path.join(folder, "K.npy"))
+        points = pointcloud_from_depth(med, float(K[0, 0]), float(K[1, 1]),
+                                       float(K[0, 2]), float(K[1, 2]))
+        self._show_cloud(points, max_pts=80000)
         self.out_edit.setText(self._suggest_name())
         lines = [f"Tersimpan: {folder}", "",
                  f"valid_ratio   {meta['valid_ratio']:.3f}",
@@ -465,21 +839,19 @@ class Main(QtWidgets.QMainWindow):
         lines.append("")
         lines.append(f"z_median      {rows[0][3]:.1f} mm")
         self.metrics.setPlainText("\n".join(lines))
-        med = np.load(os.path.join(folder, "depth_median.npy"))
-        K = np.load(os.path.join(folder, "K.npy"))
-        pts = pointcloud_from_depth(med, float(K[0, 0]), float(K[1, 1]), float(K[0, 2]), float(K[1, 2]))
-        self._show_cloud(pts, max_pts=80000)
 
     def closeEvent(self, e):
-        self.worker.stop()
-        self.worker.wait(2000)
+        was_running = self.worker.isRunning()
+        if was_running:
+            self.worker.stop()
+            self.worker.wait(2000)
         e.accept()
         # Hindari crash native DepthAI Windows saat teardown.
-        os._exit(0)
+        if was_running:
+            os._exit(0)
 
 
 def main():
-    pg.setConfigOptions(antialias=False)
     app = QtWidgets.QApplication([])
     w = Main()
     w.resize(1280, 760)

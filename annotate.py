@@ -31,6 +31,31 @@ import numpy as np
 PROTOCOL = "protokol-anotasi-v1"
 
 
+def _segments_intersect(a, b, c, d):
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    return side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
+
+
+def validate_polygons(polygons, width: int, height: int):
+    for index, polygon in enumerate(polygons, 1):
+        if len(polygon) < 3:
+            return f"Poligon {index} memiliki kurang dari tiga titik"
+        if any(not (0 <= x < width and 0 <= y < height) for x, y in polygon):
+            return f"Koordinat poligon {index} di luar citra"
+        count = len(polygon)
+        for first in range(count):
+            a, b = polygon[first], polygon[(first + 1) % count]
+            for second in range(first + 1, count):
+                if second in (first, (first + 1) % count) or (second + 1) % count == first:
+                    continue
+                c, d = polygon[second], polygon[(second + 1) % count]
+                if _segments_intersect(a, b, c, d):
+                    return f"Sisi poligon {index} berpotongan sendiri"
+    return None
+
+
 def load_session(folder: str):
     med = np.load(os.path.join(folder, "depth_median.npy"))  # (H,W) float32 m, NaN invalid
     K = np.load(os.path.join(folder, "K.npy"))
@@ -42,7 +67,8 @@ def load_session(folder: str):
 class PolyEditor:
     """Editor poligon RGB-only dengan zoom/pan dan isi transparan."""
 
-    def __init__(self, folder: str, med, rgb):
+    def __init__(self, folder: str, med, rgb, scene_type: str = "positive",
+                 negative_confirmed: bool = False):
         if rgb is None:
             raise FileNotFoundError(os.path.join(folder, "rgb.png"))
         self.folder = folder
@@ -52,6 +78,10 @@ class PolyEditor:
             with open(json_path, encoding="utf-8") as f:
                 self.polys = json.load(f).get("polygons_px", [])
         self.cur: list[list[int]] = []
+        self.annotation_flag = 0
+        self.review_status = "pending_review"
+        self.scene_type = scene_type
+        self.negative_confirmed = negative_confirmed
         self.rgb = rgb
         self.h, self.w = rgb.shape[:2]
         # --- view state ---
@@ -59,7 +89,9 @@ class PolyEditor:
         self.pan = [0, 0]
         self.dragging = False
         self.last_mouse = (0, 0)
-        self.msg = "klik=titik n=poligon u=undo +/-=zoom ENTER=simpan ESC=keluar"
+        self.msg = ("negatif terkonfirmasi; r=tinjau f=bekukan ENTER=simpan ESC=keluar"
+                    if scene_type == "negative" and negative_confirmed else
+                    "klik=titik n=poligon u=undo a=ambigu r=ditinjau f=bekukan ENTER=simpan ESC=keluar")
         self.win = "annotate"
 
     # ---------- rendering ----------
@@ -142,6 +174,18 @@ class PolyEditor:
                     self.cur.pop()
                 elif self.polys:
                     self.polys.pop()
+            elif key == ord('a'):
+                self.annotation_flag = 1 - self.annotation_flag
+                self.msg = f"annotation_flag={self.annotation_flag}"
+            elif key == ord('r'):
+                self.review_status = "reviewed"
+                self.msg = "status peninjauan: reviewed"
+            elif key == ord('f'):
+                if self.review_status == "reviewed" and not self.annotation_flag:
+                    self.review_status = "frozen"
+                    self.msg = "label dibekukan"
+                else:
+                    self.msg = "Tinjau label dan selesaikan annotation_flag sebelum membekukan"
             elif key in (ord('+'), ord('=')):
                 self.zoom = float(np.clip(self.zoom * 1.2, 1.0, 16.0))
             elif key == ord('-'):
@@ -150,37 +194,88 @@ class PolyEditor:
                 if len(self.cur) >= 3:
                     self.polys.append(self.cur)
                     self.cur = []
-                self.save()
-                break
+                if self.save():
+                    break
             elif key == 27:
                 print("batal, tidak disimpan")
                 break
         cv2.destroyAllWindows()
 
     def save(self):
+        if self.scene_type == "negative":
+            if not self.negative_confirmed:
+                self.msg = "Konfirmasi manual negatif wajib"
+                return False
+            if self.polys or self.cur:
+                self.msg = "Anotasi negatif tidak memakai poligon"
+                return False
+        else:
+            error = validate_polygons(self.polys, self.w, self.h)
+            if error:
+                self.msg = error
+                return False
+            if not self.polys:
+                self.msg = "Masker kosong positif tidak valid"
+                return False
         meta = {
             "session": os.path.basename(self.folder),
             "protocol": PROTOCOL,
             "annotator": "Risky Alfienda",
             "date": date.today().isoformat(),
             "polygons_px": self.polys,
+            "annotation_flag": self.annotation_flag,
+            "review_status": "needs_review" if self.annotation_flag else self.review_status,
+            "scene_type": self.scene_type,
+            "negative_confirmed": self.negative_confirmed,
+            "label_version": "rgb-polygon-v2",
+            "rgb_to_depth": {"type": "identity", "rgb_shape": [self.h, self.w],
+                             "depth_shape": [self.h, self.w]},
             "notes": "",
         }
         with open(os.path.join(self.folder, "labels_gt.json"), "w", encoding="utf-8") as f:
             json.dump(meta, f, indent=2)
+        if self.scene_type == "negative":
+            med = np.load(os.path.join(self.folder, "depth_median.npy"), mmap_mode="r")
+            np.save(os.path.join(self.folder, "labels_gt.npy"), np.zeros(med.shape, dtype=np.uint8))
+        else:
+            project_labels(self.folder)
+        meta_path = os.path.join(self.folder, "meta.json")
+        if os.path.exists(meta_path):
+            with open(meta_path, encoding="utf-8") as f:
+                session_meta = json.load(f)
+            session_meta.update(label_version=meta["label_version"],
+                                annotation_flag=str(self.annotation_flag),
+                                review_status=meta["review_status"],
+                                negative_confirmed=self.negative_confirmed)
+            with open(meta_path, "w", encoding="utf-8") as f:
+                json.dump(session_meta, f, indent=2)
         print("poligon tersimpan:", len(self.polys))
+        return True
 
 
 def project_labels(folder: str):
     """Titik 3D dari depth_median + K; label 1 jika pikselnya di dalam poligon."""
-    med, K, _ = load_session(folder)
+    med, K, rgb = load_session(folder)
     json_path = os.path.join(folder, "labels_gt.json")
     with open(json_path, encoding="utf-8") as f:
         meta = json.load(f)
     h, w = med.shape
+    if rgb is not None and rgb.shape[:2] != (h, w):
+        raise ValueError(f"Kisi RGB {rgb.shape[1]}x{rgb.shape[0]} tidak sama dengan depth {w}x{h}")
     mask = np.zeros((h, w), np.uint8)
+    if meta.get("scene_type") == "negative":
+        if not meta.get("negative_confirmed"):
+            raise ValueError("Konfirmasi manual adegan negatif belum ada")
+        np.save(os.path.join(folder, "labels_gt.npy"), mask)
+        print("masker negatif terkonfirmasi tersimpan")
+        return
     for poly in meta["polygons_px"]:
+        error = validate_polygons([poly], w, h)
+        if error:
+            raise ValueError(error)
         cv2.fillPoly(mask, [np.array(poly, np.int32)], 1)
+    if not mask.any():
+        raise ValueError("Masker kosong; anotasi negatif perlu konfirmasi manual")
     labels = np.where(mask > 0, 1, 0).astype(np.uint8)
     np.save(os.path.join(folder, "labels_gt.npy"), labels)
     inside = labels == 1
@@ -236,7 +331,9 @@ if __name__ == "__main__":
         mode, folder = sys.argv[1], sys.argv[2]
         if mode == "edit":
             med, _, rgb = load_session(folder)
-            PolyEditor(folder, med, rgb).run()
+            scene_type = sys.argv[3] if len(sys.argv) >= 4 else "positive"
+            negative_confirmed = len(sys.argv) >= 5 and sys.argv[4] == "--negative-confirmed"
+            PolyEditor(folder, med, rgb, scene_type, negative_confirmed).run()
         elif mode == "apply":
             project_labels(folder)
         elif mode == "batch":
