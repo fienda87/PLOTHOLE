@@ -16,7 +16,7 @@
   - [3.3.7 Rancangan eksperimen](3.3.7_Rancangan_eksperimen.md)
   - [3.3.8 Model, *baseline*, dan ablasi](3.3.8_Model_baseline_dan_ablasi.md)
   - [3.3.9 Metrik evaluasi](3.3.9_Metrik_evaluasi.md)
-  - [3.3.10 Analisis Kesalahan Segmentasi dan Dampaknya terhadap Estimasi Kedalaman](3.3.10_Analisis_Kesalahan_Segmentasi_dan_Dampaknya_terhadap_Estimasi_Kedalaman.md)
+  - [3.3.10 Analisis Kesalahan Segmentasi dan Cakupan Anotasi](3.3.10_Analisis_Kesalahan_Segmentasi_dan_Dampaknya_terhadap_Estimasi_Kedalaman.md)
   - [3.3.11 Ketahanan terhadap derau sintetis](3.3.11_Ketahanan_terhadap_derau_sintetis.md)
   - [3.3.12 Antarmuka pemrosesan](3.3.12_Antarmuka_pemrosesan.md)
 - [3.4 Variabel Penelitian](3.4_Variabel_Penelitian.md)

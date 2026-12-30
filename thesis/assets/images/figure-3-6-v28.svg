@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="640" viewBox="0 0 760 640">
+<rect width="100%" height="100%" fill="white"/>
+<style>text{font-family:Arial,sans-serif;fill:#111}.box{fill:white;stroke:#111;stroke-width:2}.arrow{stroke:#111;stroke-width:2;fill:none;marker-end:url(#a)}.cap{font-size:19px;font-weight:bold}.txt{font-size:16px}</style>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#111"/></marker></defs>
+<text x="380.0" y="30" text-anchor="middle" class="cap">Pemisahan data dan evaluasi</text>
+<rect class="box" x="35" y="95" width="280" height="65" rx="4"/>
+<text x="175.0" y="122.0" text-anchor="middle" class="txt">PENGEMBANGAN</text>
+<text x="175.0" y="143.0" text-anchor="middle" class="txt">42 positif + 28 negatif</text>
+<rect class="box" x="35" y="200" width="280" height="65" rx="4"/>
+<text x="175.0" y="227.0" text-anchor="middle" class="txt">5-fold StratifiedGroupKFold</text>
+<text x="175.0" y="248.0" text-anchor="middle" class="txt">kelompok road_id</text>
+<rect class="box" x="35" y="305" width="280" height="65" rx="4"/>
+<text x="175.0" y="342.5" text-anchor="middle" class="txt">Seleksi parameter dan ambang</text>
+<rect class="box" x="35" y="410" width="280" height="65" rx="4"/>
+<text x="175.0" y="447.5" text-anchor="middle" class="txt">Bekukan fitur, ambang, model</text>
+<rect class="box" x="445" y="95" width="280" height="65" rx="4"/>
+<text x="585.0" y="122.0" text-anchor="middle" class="txt">UJI AKHIR</text>
+<text x="585.0" y="143.0" text-anchor="middle" class="txt">18 positif + 12 negatif</text>
+<rect class="box" x="445" y="200" width="280" height="65" rx="4"/>
+<text x="585.0" y="237.5" text-anchor="middle" class="txt">Ruas terpisah; disimpan selama seleksi</text>
+<rect class="box" x="445" y="305" width="280" height="65" rx="4"/>
+<text x="585.0" y="342.5" text-anchor="middle" class="txt">Evaluasi sesudah pembekuan</text>
+<rect class="box" x="445" y="410" width="280" height="65" rx="4"/>
+<text x="585.0" y="447.5" text-anchor="middle" class="txt">Hasil tidak kembali ke seleksi</text>
+<path class="arrow" d="M175,160 L175,200"/>
+<path class="arrow" d="M175,265 L175,305"/>
+<path class="arrow" d="M175,370 L175,410"/>
+<path class="arrow" d="M325,442 L445,235"/>
+<path class="arrow" d="M585,160 L585,200"/>
+<path class="arrow" d="M585,265 L585,305"/>
+<path class="arrow" d="M585,370 L585,410"/>
+</svg>

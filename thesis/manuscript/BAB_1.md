@@ -1,6 +1,6 @@
 # BAB 1 PENDAHULUAN
 
-Bab ini menjelaskan dasar pemilihan informasi geometri lokal dan variasi temporal kedalaman untuk segmentasi lubang jalan pada data kamera OAK-D Lite. Pembahasan mencakup latar belakang, perumusan masalah, tujuan, manfaat, batasan, dan kerangka penelitian.
+Bab ini menjelaskan pertanyaan, tujuan, batasan, dan kerangka penelitian segmentasi lubang jalan per titik pada data OAK-D Lite. Pembahasan mencakup latar belakang, perumusan masalah, tujuan, manfaat, batasan, dan kerangka penelitian.
 
 
 ## Daftar Subbab

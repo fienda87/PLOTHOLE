@@ -1,6 +1,6 @@
 # BAB 2 TINJAUAN PUSTAKA
 
-Bab ini menyusun dasar konsep untuk metode pada Bab 3\. Pembahasan dimulai dari lubang jalan dan segmentasi per titik, lalu beralih ke kamera stereo, OAK-D Lite, serta pembentukan *point cloud*. Bab ini kemudian menjelaskan bidang referensi, fitur geometri dan temporal, regresi logistik, ablasi, serta validasi silang berkelompok. Metrik evaluasi dan penelitian terdahulu menutup pembahasan.
+Bab ini menyusun dasar konsep untuk metode pada Bab 3\. Pembahasan dimulai dari lubang jalan dan segmentasi per titik, lalu beralih ke kamera stereo, OAK-D Lite, serta pembentukan *point cloud*. Bab ini kemudian menjelaskan bidang referensi, fitur geometri dan temporal, regresi logistik, ablasi, serta validasi silang berkelompok. Evaluasi segmentasi dan penelitian terdahulu menutup pembahasan.
 
 
 ## Daftar Subbab
@@ -22,11 +22,11 @@ Bab ini menyusun dasar konsep untuk metode pada Bab 3\. Pembahasan dimulai dari 
   - [2.7.5 Variasi Temporal Kedalaman](2.7.5_Variasi_Temporal_Kedalaman.md)
 - [2.8 Regresi Logistik](2.8_Regresi_Logistik.md)
 - [2.9 Ablasi](2.9_Ablasi.md)
-- [2.10 Validasi Silang Berkelompok dan Bersarang](2.10_Validasi_Silang_Berkelompok_dan_Bersarang.md)
-- [2.11 Evaluasi Segmentasi dan Estimasi Kedalaman](2.11_Evaluasi_Segmentasi_dan_Estimasi_Kedalaman.md)
+- [2.10 Validasi Silang Berkelompok](2.10_Validasi_Silang_Berkelompok_dan_Bersarang.md)
+- [2.11 Evaluasi Segmentasi](2.11_Evaluasi_Segmentasi_dan_Estimasi_Kedalaman.md)
   - [2.11.1 Matriks Konfusi](2.11.1_Matriks_Konfusi.md)
   - [2.11.2 Presisi, Sensitivitas, dan F1](2.11.2_Presisi_Sensitivitas_F1.md)
   - [2.11.3 *Intersection over Union*](2.11.3_Intersection_over_Union.md)
   - [2.11.4 *Average Precision*](2.11.4_Average_Precision.md)
-  - [2.11.5 Kedalaman Maksimum dan Pengaruh Masker](2.11.5_Kedalaman_Maksimum_dan_Pengaruh_Masker.md)
+
 - [2.12 Penelitian Terdahulu](2.12_Penelitian_Terdahulu.md)
