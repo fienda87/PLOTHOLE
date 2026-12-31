@@ -21,21 +21,9 @@ def metrics_from_confusion(c: dict) -> dict:
     denom_iou = tp + fp + fn
     iou = (tp / denom_iou) if denom_iou > 0 else float("nan")
     prec = (tp / (tp + fp)) if (tp + fp) > 0 else float("nan")
-    rec = (tp / (tp + fn)) if (tp + fn) > 0 else 0.0
-    if (tp + fn) == 0 and (tp + fp) == 0:
-        # no GT positive and no prediction: define as nan? but keep explicit
-        rec = float("nan")
-        f1 = float("nan")
-    elif (tp + fp) == 0 and (tp + fn) > 0:
-        # GT positive, prediction empty
-        prec = float("nan")
-        rec = 0.0
-        f1 = 0.0
-        iou = 0.0
-    elif np.isfinite(prec) and (prec + rec) > 0:
-        f1 = 2 * prec * rec / (prec + rec)
-    else:
-        f1 = 0.0 if (tp + fn) > 0 else float("nan")
+    rec = (tp / (tp + fn)) if (tp + fn) > 0 else float("nan")
+    denom_f1 = 2 * tp + fp + fn
+    f1 = (2 * tp / denom_f1) if denom_f1 > 0 else float("nan")
     return {"iou": iou, "precision": prec, "recall": rec, "f1": f1, **c}
 
 

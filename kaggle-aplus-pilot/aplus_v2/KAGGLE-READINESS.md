@@ -2,7 +2,7 @@
 
 ## Pembaruan 31 Desember 2026 · revisi v28.1
 
-Status: **belum siap menjalankan eksperimen utama**. Kontrak dan helper utama sebagian sudah tersedia, tetapi eksekutor utama lima lipatan belum terintegrasi. `cmd_execute` menolak profil `main_pending` dengan `main_five_fold_executor_not_integrated` sebelum membaca manifest. Parameter §9.2 tetap pending dan gerbang persetujuan tetap tertutup.
+Status: **eksekutor utama v28 sudah terintegrasi, tetapi eksperimen belum siap dijalankan**. Mode `main-experiment` memuat seleksi 18 geometri pada lima lipatan development, seleksi ambang OOF, fit akhir, evaluasi test tertunda, dan ekspor bundle. Gerbang izin, persetujuan prauji §9.2, serta `allow_training` tetap tertutup. Eksekutor ini tidak dijalankan dalam revisi ini.
 
 Perubahan terkini pada paket aktif:
 
@@ -10,10 +10,15 @@ Perubahan terkini pada paket aktif:
 - Verifikasi cache menerima artefak hilang hanya untuk kandidat berstatus gagal dan mempertahankan kompatibilitas cache pilot lama.
 - Sampling utama memakai kuota proporsional untuk adegan positif dan uniform tanpa pengembalian untuk negatif saat pemanggil memberikan `scene_type`.
 - Preflight utama hanya memeriksa baris development; baris test tidak disentuh. Pemeriksaan development meminta `rgb.png` dan metadata ukuran, socket serta intrinsik tanpa membaca payload RGB.
+- Profil `e2_pretest` terpisah dan hanya mengizinkan validasi, perencanaan, dan preflight.
+- H05 membedakan skor nol dari metrik NA. Seleksi D2 memakai threshold integer dan menolak penyebut yang berbeda.
+- D6 menerima dukungan geometri per prefix, kestabilan median kedalaman, statistik σz menurut kelas dan tepi/interior, serta tiga keluaran SVG.
+- Packager utama mensyaratkan split development/test, menyertakan `rgb.png`, dan hanya menulis split terpilih.
+- Sampling utama menyimpan indeks yang sama untuk M1–M4 pada fold terpilih serta fit akhir.
 - Bundle menolak nilai ambang sensitivitas nonnumerik tanpa exception lepas.
 - Tes terpilih murni dan pemeriksaan statis lulus; tes fit, controller yang memanggil stub fit, dan refit bidang sengaja tidak dijalankan.
 
-Notebook tetap notebook pilot historis. Runtime Kaggle dan semua operasi data nyata tidak diuji. Laporan historis di bawah mencatat status dan hitungan tes pada 29 Desember; angka itu bukan hasil verifikasi terbaru.
+Notebook tetap notebook pilot historis dan belum mengendalikan mode utama. Runtime Kaggle, training, inferensi, ekstraksi fitur nyata, dan isi test tidak diuji. Hasil terbaru dicatat dalam `REGRESSION-REPORT.md`.
 
 ## Arsip status dan hasil 29 Desember 2026
 
@@ -42,7 +47,7 @@ Tanggal laporan historis: 2026-12-29. Status yang tercatat saat itu: **Siap untu
 
 ## Gerbang metodologi dan interpretasi
 
-Validitas konfigurasi, ketersediaan data, kesiapan metode, dan izin komputasi dilaporkan terpisah. `selection_rule_approved=false` dan `candidate_tiebreak_approved=false`; `protocol_ready` tetap `false`. Profil `pilot_diagnostic_session` memakai sesi sebagai proksi; `pilot_existing` memerlukan identitas fisik terverifikasi; `main_pending` tetap terkunci. Keputusan penelitian tidak diubah.
+Validitas konfigurasi, ketersediaan data, kesiapan metode, dan izin komputasi dilaporkan terpisah. Persetujuan prauji masih `false` dan `allow_training=false`; `protocol_ready` tetap `false`. Profil `pilot_diagnostic_session` memakai sesi sebagai proksi; `pilot_existing` memerlukan identitas fisik terverifikasi; `e2_pretest` hanya untuk preflight; `main_pending` tetap terkunci. Keputusan penelitian tidak diubah.
 
 Fingerprint checkpoint lama tanpa kontrak identitas versi baru ditolak dengan alasan jelas. Cache fitur versi sebelum r4 juga ditolak karena definisi `θ` berubah. Fingerprint path-independent tidak menghapus pemeriksaan konten ilmiah, versi label, seed, grup, konfigurasi, kode, sumber, maupun integritas artefak. Saat cache dipakai tanpa dataset, hanya integritas artefak tersimpan yang terverifikasi. Hash isi sumber akan dicocokkan saat input kembali tersedia pada eksekusi berizin.
 

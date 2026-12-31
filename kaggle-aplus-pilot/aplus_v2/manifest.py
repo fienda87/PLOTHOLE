@@ -63,7 +63,8 @@ def validate_manifest(rows: list[dict], profile: str) -> list[str]:
         seen.add(sid)
         ph = (r.get("physical_hole_id") or "").strip()
         scene_kind = (r.get("scene_type") or "").strip().lower()
-        if not ph and not (profile == "main_pending" and scene_kind == "negative"):
+        if not ph and not (profile == "main_pending" and scene_kind == "negative") and not (
+                profile == "e2_pretest" and (r.get("role") or "").strip().lower() == "pretest"):
             errors.append(f"manifest:row{i}:missing_physical_hole_id")
         iv = (r.get("identity_verified") or "").strip().lower()
         if not _is_bool(iv):
@@ -136,6 +137,8 @@ def validate_manifest(rows: list[dict], profile: str) -> list[str]:
                 errors.append(f"manifest:row{i}:main_role_invalid:{sid}:{role}")
             if role == "main" and scene_type == "positive" and (ph.startswith("UNKNOWN_") or not ph):
                 errors.append(f"manifest:row{i}:main_unknown_physical_hole_id:{sid}")
+        if profile == "e2_pretest" and role not in {"pretest", "excluded"}:
+            errors.append(f"manifest:row{i}:e2_role_invalid:{role}")
         if profile == "pilot_existing":
             if role not in {"pilot", "excluded"}:
                 errors.append(f"manifest:row{i}:pilot_existing_role_invalid:{role}")
@@ -183,6 +186,9 @@ def manifest_groups(rows: list[dict], *, verified_only: bool, mode: str = "physi
 
 
 def active_groups(rows: list[dict], profile: str) -> dict[str, list[str]]:
+    if profile == "e2_pretest":
+        return {f"E2::{r['session_id']}": [r["session_id"]] for r in sorted(rows, key=lambda x: x["session_id"])
+                if (r.get("role") or "").strip().lower() == "pretest"}
     if profile == "pilot_diagnostic_session":
         return manifest_groups(rows, verified_only=False, mode="session_proxy")
     if profile in {"pilot_existing", "main_pending"}:

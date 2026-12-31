@@ -33,7 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
     ex.add_argument("--execute", action="store_true")
     ex.add_argument("--confirm", default=None)
     dc = sub.add_parser("dump-default-config")
-    dc.add_argument("--profile", choices=["pilot_existing", "pilot_diagnostic_session", "main_pending"], default="pilot_diagnostic_session")
+    dc.add_argument("--profile", choices=["pilot_existing", "pilot_diagnostic_session", "e2_pretest", "main_pending"], default="pilot_diagnostic_session")
     return parser
 
 

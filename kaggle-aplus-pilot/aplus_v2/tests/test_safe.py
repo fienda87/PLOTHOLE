@@ -10,7 +10,8 @@ import numpy as np
 
 from aplus_v2.config import MODE_TOKENS, candidates, default_config, validate_config
 from aplus_v2.dataio import npy_header, preflight_inputs
-from aplus_v2.features import build_veval, build_vdepth, compute_local_features, stack_statistics, audit_d6_prefixes
+from aplus_v2.features import (build_veval, build_vdepth, compute_local_features,
+                               stack_statistics, audit_d6_prefixes, render_d6_visuals)
 from aplus_v2.io_utils import atomic_npz, atomic_write_json, sha256_file
 from aplus_v2.manifest import active_groups, check_main_activation, validate_manifest, main_allocation_status
 from aplus_v2.metrics import average_precision_continuous, score_binary, summarize_h05, paired_bootstrap
@@ -30,12 +31,21 @@ from aplus_v2.splits import all_nested_splits, verify_each_group_tested_once, st
 
 class SafePipelineTests(unittest.TestCase):
     def test_v28_main_threshold_grid_selection_and_output_conditions(self):
-        self.assertEqual(select_main_baseline_threshold({t: [0.5] for t in range(2, 21)})["threshold"], 5)
-        scores = {t / 100: [1.0 if t in (48, 52) else 0.0] for t in range(20, 71, 2)}
-        self.assertEqual(select_main_model_threshold(scores)["threshold"], .48)
+        self.assertEqual(select_main_baseline_threshold({t: {"H1": 0.5} for t in range(2, 21)})["threshold"], 5)
+        scores = {t: {"H1": 1.0 if t in (48, 52) else 0.0} for t in range(20, 71, 2)}
+        self.assertEqual(select_main_model_threshold(scores)["threshold_hundredths"], 48)
+        scores[70] = {"H2": 0.5}
+        with self.assertRaisesRegex(ValueError, "threshold_scene_sets_not_comparable"):
+            select_main_model_threshold(scores)
+        scores[70] = {"H1": float("nan")}
+        with self.assertRaisesRegex(ValueError, "threshold_score_undefined"):
+            select_main_model_threshold(scores)
         candidate = {"window_px": 21, "voxel_mm": 2, "ransac_inlier_mm": 3}
         row = {"candidate": candidate, "positive_scene_scores": {"P1": {m: .5 for m in ("M1", "M2", "M3", "M4")}}}
-        self.assertEqual(select_main_geometry([row])["candidate"], candidate)
+        higher_iou = {"candidate": {"window_px": 31, "voxel_mm": 2, "ransac_inlier_mm": 3},
+                      "positive_scene_scores": {"P1": {m: .6 for m in ("M1", "M2", "M3", "M4")}},
+                      "negative_fpr_summary": {m: {"mean": 1.0} for m in ("M1", "M2", "M3", "M4")}}
+        self.assertEqual(select_main_geometry([row, higher_iou])["candidate"], higher_iou["candidate"])
         conditions = main_output_conditions({m: .5 for m in ("M1", "M2", "M3", "M4")})
         self.assertEqual(len(conditions), 18)
         self.assertEqual(sum(c["method"] == "Baseline-A" for c in conditions), 1)
@@ -59,6 +69,23 @@ class SafePipelineTests(unittest.TestCase):
         self.assertEqual(indices_hash(neg["idx"]), indices_hash(again["idx"]))
         self.assertEqual(len(np.unique(neg["idx"])), 100)
 
+    def test_main_training_sample_indices_are_reproducible_and_model_shared(self):
+        from aplus_v2.pipeline import _main_training_samples, production_dependencies
+        positive_y = np.array([1] * 10 + [0] * 90, dtype=np.uint8)
+        negative_y = np.zeros(80, dtype=np.uint8)
+        rows = [{"session_id": "P1", "scene_type": "positive"},
+                {"session_id": "N1", "scene_type": "negative"}]
+        data = {"P1": {"X": np.zeros((100, 5), dtype=np.float32), "y": positive_y},
+                "N1": {"X": np.zeros((80, 5), dtype=np.float32), "y": negative_y}}
+        deps = production_dependencies("main_pending")
+        one = _main_training_samples(rows, data, max_points=10, seed=0, deps=deps)
+        two = _main_training_samples(rows, data, max_points=10, seed=0, deps=deps)
+        self.assertEqual(one["hashes"], two["hashes"])
+        for sid in ("P1", "N1"):
+            np.testing.assert_array_equal(one["indices"][sid], two["indices"][sid])
+        self.assertEqual(one["indices"]["P1"].size, 10)
+        self.assertEqual(int(np.count_nonzero(positive_y[one["indices"]["P1"]])), 1)
+
     def test_v28_h05_fpr_pp_and_bootstrap_contract(self):
         gt = np.array([[1, 0, 0], [0, 0, 0], [0, 0, 1]], dtype=bool)
         veval = np.ones_like(gt); pred = np.zeros_like(gt)
@@ -70,15 +97,35 @@ class SafePipelineTests(unittest.TestCase):
         from aplus_v2.baseline import largest_component_pp
         self.assertEqual(int(largest_component_pp(np.zeros_like(gt), veval).sum()), 0)
 
+    def test_v28_h05_empty_reference_contract(self):
+        from aplus_v2.metrics import metrics_from_confusion
+        both_empty = metrics_from_confusion({"tp": 0, "fp": 0, "fn": 0, "tn": 5, "n": 5})
+        self.assertTrue(all(np.isnan(both_empty[k]) for k in ("iou", "precision", "recall", "f1")))
+        missed = metrics_from_confusion({"tp": 0, "fp": 0, "fn": 3, "tn": 2, "n": 5})
+        self.assertEqual((missed["iou"], missed["recall"], missed["f1"]), (0, 0, 0))
+        self.assertTrue(np.isnan(missed["precision"]))
+        false_alarm = metrics_from_confusion({"tp": 0, "fp": 2, "fn": 0, "tn": 3, "n": 5})
+        self.assertEqual((false_alarm["iou"], false_alarm["precision"], false_alarm["f1"]), (0, 0, 0))
+        self.assertTrue(np.isnan(false_alarm["recall"]))
+        pred = np.array([1, 0, 0, 0, 0], dtype=bool)
+        gt = np.zeros(5, dtype=bool)
+        veval = np.ones(5, dtype=bool)
+        h05 = summarize_h05(pred, gt, veval, scene_type="positive")
+        self.assertEqual((h05["iou"], h05["precision"], h05["f1"]), (0, 0, 0))
+        self.assertTrue(np.isnan(h05["recall"]))
+
     def test_v28_main_manifest_road_split_and_fold_plan(self):
         rows = []
         for i in range(10):
             for kind in ("positive", "negative"):
                 rows.append({"session_id":f"S{i}_{kind}", "scene_id":f"X{i}_{kind}", "road_id":f"R{i}",
                              "scene_type":kind, "split":"development", "role":"main"})
+        rows.append({"session_id":"excluded", "scene_id":"excluded", "road_id":"RX",
+                     "scene_type":"positive", "split":"development", "role":"excluded"})
         folds = stratified_group_folds(rows, seed=0, n_splits=5)
         self.assertEqual(len(folds), 5)
         self.assertEqual(len({road for f in folds for road in f["validation_road_ids"]}), 10)
+        self.assertNotIn("excluded", {sid for fold in folds for sid in fold["validation_scene_ids"]})
         rows[0]["split"] = "test"
         rows[0]["road_id"] = rows[1]["road_id"]
         status = main_allocation_status(rows)
@@ -98,6 +145,42 @@ class SafePipelineTests(unittest.TestCase):
         self.assertEqual(row["losses"]["invalid_depth"], 1)
         self.assertIn("positive", row["sigma_z_by_class_mm"])
 
+    def test_v28_d6_uses_prefix_specific_geometry_and_reports_temporal_visuals(self):
+        frames = np.full((10, 8, 8), 1000, dtype=np.uint16)
+        frames[5:, 2:6, 2:6] = 1020
+        labels = np.zeros((8, 8), dtype=bool); labels[2:6, 2:6] = True
+        active = np.ones_like(labels)
+        g5 = np.ones_like(labels); g10 = np.ones_like(labels); g10[2, 2] = False
+        out = audit_d6_prefixes(frames, labels, unit="mm", active_mask=active,
+                                depth_min_m=.5, depth_max_m=1.5,
+                                geometry_masks_by_prefix={5: [g5], 10: [g10]},
+                                prefixes=(5, 10), edge_width_px=1, include_visual_maps=True)
+        self.assertEqual([row["n_positive_veval"] for row in out], [16, 15])
+        self.assertEqual(out[1]["losses"]["unsupported_geometry"], 1)
+        self.assertAlmostEqual(out[1]["median_depth_stability_mm"]["p95_abs_change_mm"], 10.0)
+        self.assertGreater(out[1]["sigma_z_by_region_mm"]["edge"]["n"], 0)
+        self.assertGreater(out[1]["sigma_z_by_region_mm"]["interior"]["n"], 0)
+        self.assertIn("positive_veval", out[1]["visual_maps"])
+        with tempfile.TemporaryDirectory() as td:
+            names = render_d6_visuals(out, Path(td))
+            self.assertEqual(len(names), 3)
+            self.assertTrue(all((Path(td) / name).read_text(encoding="utf-8").startswith("<svg")
+                                for name in names))
+            self.assertTrue(all((Path(td) / name).read_text(encoding="utf-8").startswith("<svg")
+                                for name in names))
+
+    def test_v28_c14_is_advisory_and_limits_are_pending_until_set(self):
+        from aplus_v2.qc import c14_plane_status
+        plane = {"ok": True, "inlier_ratio": .8, "plane_rms_mm": 2.0,
+                 **{f"refit2_support_{side}": 30 for side in ("left", "right", "top", "bottom")}}
+        self.assertEqual(c14_plane_status(plane)["status"], "unassessed")
+        self.assertEqual(c14_plane_status(plane, {"inlier_ratio_min": .5, "plane_rms_mm_max": 5,
+                                                  "side_support_min": 20})["status"], "ok")
+        warning = c14_plane_status(plane, {"inlier_ratio_min": .9,
+                                           "plane_rms_mm_max": 5, "side_support_min": 20})
+        self.assertEqual(warning["status"], "warning")
+        self.assertEqual(c14_plane_status({"ok": False, "reason": "ransac_failed"})["status"], "failed")
+
     def test_v28_fixed_weight_objective_gradient_without_optimizer(self):
         from aplus_v2.modeling import objective, sigmoid
         x = np.array([[1., 2.], [2., 1.], [1., -1.]])
@@ -116,6 +199,11 @@ class SafePipelineTests(unittest.TestCase):
         self.assertEqual(validate_config(cfg), [])
         self.assertEqual(len(cfg["thresholds"]["baseline_t_hole_mm"]), 19)
         self.assertEqual(len(cfg["thresholds"]["model_sensitivity_hundredths"]), 26)
+        self.assertEqual(cfg["evaluation"]["paired_unit"], "hole_id")
+        self.assertEqual(cfg["evaluation"]["validation_group"], "road_id")
+        self.assertEqual(cfg["evaluation"]["contrasts_pp"]["RQ1"], [])
+        self.assertEqual(cfg["evaluation"]["contrasts_pp"]["RQ2"], ["M2-M1", "M4-M3", "M3-M1", "M4-M2"])
+        self.assertEqual(cfg["qc"]["b02_frame_prefixes"], [5, 10, 15, 20, 27, 30])
         example = {"methodology_version":28,"is_example":True,"status":"untrained","models":{}}
         self.assertIn("bundle_example_or_marker_missing", validate_model_bundle(example))
         tau_bundle = {"is_example": False, "status": "ready", "methodology_version": 28, "run_id": "x",
@@ -129,6 +217,19 @@ class SafePipelineTests(unittest.TestCase):
                                      "sensitivity_threshold": "bad"}
                                  for m, order in FEATURE_ORDERS.items()}}
         self.assertTrue(any("sensitivity_threshold_invalid" in e for e in validate_model_bundle(tau_bundle)))
+
+    def test_e2_is_a_distinct_preflight_only_profile(self):
+        from aplus_v2.runner import _rows_for_preflight
+        from aplus_v2.manifest import active_groups
+        cfg = default_config("e2_pretest")
+        self.assertEqual(validate_config(cfg), [])
+        row = {"session_id": "E2A", "physical_hole_id": "", "identity_verified": "false",
+               "role": "pretest", "primary_session": "true", "unit": "pretest",
+               "path_rel": "e2/E2A", "frames_actual": "30", "depth_unit": "mm",
+               "label_version": "pretest", "calibration_source": "K.npy", "status": "pretest"}
+        self.assertEqual(validate_manifest([row], "e2_pretest"), [])
+        self.assertEqual(active_groups([row], "e2_pretest"), {"E2::E2A": ["E2A"]})
+        self.assertEqual([x["session_id"] for x in _rows_for_preflight([row], "e2_pretest")], ["E2A"])
 
     def test_config_and_18_candidates(self):
         cfg = default_config("pilot_diagnostic_session")
@@ -250,7 +351,7 @@ class SafePipelineTests(unittest.TestCase):
         self.assertEqual(ap, 0.5)
 
     def test_baseline_uses_eight_connectivity_largest_component_and_eval_mask(self):
-        from aplus_v2.baseline import baseline_depth_mask
+        from aplus_v2.baseline import baseline_depth_mask, baseline_depth_raw
         h = np.zeros((5, 5), dtype=np.float32)
         h[0, 0] = .010
         h[2, 2] = h[3, 3] = .010
@@ -260,6 +361,10 @@ class SafePipelineTests(unittest.TestCase):
         self.assertTrue(pred[2, 2])
         self.assertFalse(pred[0, 0])
         self.assertFalse(pred[4, 4])
+        raw = baseline_depth_raw(h, ev, 5)
+        self.assertTrue(raw[0, 0])
+        self.assertTrue(raw[2, 2])
+        self.assertFalse(raw[4, 4])
 
     def test_execution_guard_blocks_before_manifest_io(self):
         with tempfile.TemporaryDirectory() as td:
@@ -276,7 +381,7 @@ class SafePipelineTests(unittest.TestCase):
                             confirm_training=token, group_id="S1")
             self.assertFalse((root / "out").exists())
 
-    def test_main_execution_stops_before_manifest_until_five_fold_controller_exists(self):
+    def test_main_legacy_fold_mode_is_blocked_before_manifest_io(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             cfg = default_config("main_pending")
@@ -289,9 +394,27 @@ class SafePipelineTests(unittest.TestCase):
             cp = root / "config.json"
             cp.write_text(json.dumps(cfg), encoding="utf-8")
             token = f"{MODE_TOKENS['one-fold']}:{cfg['profile']}:{cfg['run_id']}"
-            with self.assertRaisesRegex(SafetyBlock, "main_five_fold_executor_not_integrated"):
+            with self.assertRaisesRegex(SafetyBlock, "main_profile_requires_main_experiment_mode"):
                 cmd_execute(str(cp), repo_root=str(root), mode="one-fold", execute=True,
                             confirm_training=token, group_id="fold-1")
+
+    def test_main_experiment_mode_stops_on_missing_manifest_without_training(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cfg = default_config("main_pending")
+            cfg["run_id"] = "main-safe-guard"
+            cfg["manifest"] = "missing-manifest.csv"
+            cfg["features"]["main_vdepth"] = {"approved_fixture_only": True}
+            for key in cfg["qc"]["main_pretest_approvals"]:
+                cfg["qc"]["main_pretest_approvals"][key] = True
+            cfg["safety"]["allow_training"] = True
+            cp = root / "config.json"
+            cp.write_text(json.dumps(cfg), encoding="utf-8")
+            token = f"{MODE_TOKENS['main-experiment']}:{cfg['profile']}:{cfg['run_id']}"
+            with self.assertRaisesRegex(SafetyBlock, "manifest_invalid"):
+                cmd_execute(str(cp), repo_root=str(root), mode="main-experiment", execute=True,
+                            confirm_training=token)
+            self.assertFalse((root / "output" / "main_pending" / cfg["run_id"]).exists())
 
     def test_main_preflight_scope_excludes_held_out_test_rows(self):
         from aplus_v2.runner import _rows_for_preflight

@@ -53,6 +53,8 @@
     "refit_passes": 2,
     "refit_residual_mm": 5.0,
     "orient_normal_to_camera": true,
+    "c14_limits": null,
+    "c14_limits_status": "pending_pretest",
     "box_center_excluded_for_initial_candidates_only": true,
     "center_box_xyxy_1280x720": [
       400,
@@ -158,7 +160,7 @@
   "evaluation": {
     "outer": "stratified_group_5fold_development_only",
     "inner": "none_five_fold_development_only",
-    "primary_metric": "macro_iou_pothole_per_group",
+    "primary_metric": "macro_iou_pothole_per_hole",
     "secondary_metrics": [
       "f1",
       "precision",
@@ -166,16 +168,21 @@
       "ap_continuous_score"
     ],
     "contrasts_pp": {
-      "RQ1": [
-        "M2-M1",
-        "M4-M3"
-      ],
+      "RQ1": [],
       "RQ2": [
+        "M2-M1",
+        "M4-M3",
         "M3-M1",
         "M4-M2"
       ]
     },
-    "paired_unit": "session_proxy_group",
+    "rq1_outputs": [
+      "baseline_and_M1_M4_iou_f1",
+      "confirmed_negative_macro_fpr"
+    ],
+    "paired_unit": "hole_id",
+    "validation_group": "road_id",
+    "sampling_unit": "session_id",
     "domain": "Veval_shared_per_session",
     "vdepth_excludes_gt_and_scores": true,
     "report_near_mm": 2,
@@ -191,11 +198,13 @@
     "distance_tolerance_m": 0.02,
     "distance_tolerance_status": "pending_pretest",
     "fps": 15,
-    "t_candidates": [
+    "b02_frame_prefixes": [
+      5,
+      10,
       15,
-      30,
-      60,
-      120
+      20,
+      27,
+      30
     ],
     "t_status": "pilot_uses_actual_frames_pending_e2_for_main",
     "drift_metric": "P95_minus_P5_median_depth_center_roi_mm",

@@ -28,3 +28,8 @@ def baseline_depth_mask(h_m: np.ndarray, eval_mask: np.ndarray, t_hole_mm: float
     if not postprocess:
         return deep
     return largest_component_pp(deep, ev)
+
+
+def baseline_depth_raw(h_m: np.ndarray, eval_mask: np.ndarray, t_hole_mm: float) -> np.ndarray:
+    """Baseline-A: strict depth threshold with no post-processing."""
+    return baseline_depth_mask(h_m, eval_mask, t_hole_mm, postprocess=False)

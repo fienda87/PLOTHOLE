@@ -18,6 +18,8 @@ DATA_ROOT/
     └── ...
 ```
 
+Paket utama harus dibuat terpisah dengan `tools/package_data.py --split development` atau `--split test`. Paket utama menyertakan `rgb.png`; paket pilot tetap menggunakan allowlist historis empat berkas.
+
 Manifest Kaggle memakai `path_rel=sessions/<session_id>`. Semua tahap menerima manifest yang sama. CLI mendukung `--manifest`; tanpa override, manifest berasal dari konfigurasi. Notebook memilih `APLUS_MANIFEST`, atau `DATA_ROOT/manifest.csv` bila variabel itu kosong. Notebook tidak beralih diam-diam ke template lokal.
 
 Untuk mengemas input lokal, `tools/package_data.py` memakai manifest Windows sebagai sumber, lalu menulis manifest baru di akar ZIP dengan jalur POSIX. Pratinjau dan arsip memakai pemetaan yang sama. Hanya empat file allowlist per sesi aktif dan manifest hasil yang dimasukkan. Baris `excluded` dihilangkan dan tidak memerlukan file.
@@ -27,18 +29,18 @@ Untuk mengemas input lokal, `tools/package_data.py` memakai manifest Windows seb
 1. Pasang data privat secara read-only dan letakkan kode di direktori kerja yang dapat diimpor.
 2. Atur `APLUS_CODE_ROOT` ke direktori induk `aplus_v2/`, `APLUS_DATA_ROOT` ke root input di atas, dan `APLUS_WORK_ROOT` ke direktori tulis yang persisten.
 3. Bila memakai manifest lain, atur `APLUS_MANIFEST` secara eksplisit. Untuk pemulihan, atur `APLUS_CHECKPOINT_SOURCE` dan bila cache fitur berada terpisah, `APLUS_FEATURE_CACHE_SOURCE`.
-4. Notebook yang ada adalah notebook pilot historis. Sel notebook tidak menjalankan profil utama 5-fold.
+4. Notebook yang ada adalah notebook pilot historis. Sel notebook tidak menjalankan profil utama 5-fold; eksekutor v28 tersedia lewat CLI mode `main-experiment`.
 5. Tinjau `config_ok`, `manifest_ok`, `inputs_ok`, `method_ready`, dan `protocol_ready` secara terpisah. Profil utama tetap terkunci sampai parameter §9.2 disahkan.
 
 Preflight membaca header NPY serta metadata JSON, bukan isi array. Header yang lolos tidak membuktikan nilai kedalaman, kualitas label, ataupun registrasi RGB-kedalaman.
 
-`main_pending` hanya memeriksa header dan metadata baris `development`; baris `test` tidak disentuh. Adegan utama mensyaratkan `rgb.png` dan metadata ukuran, socket, serta intrinsik sebagai pemeriksaan keberadaan. Paket belum memeriksa registrasi visual. Mode `execute` untuk profil utama berhenti dengan `main_five_fold_executor_not_integrated`; runner yang tersedia memakai validasi nested group-LOO profil lama.
+`main_pending` hanya memeriksa header dan metadata baris `development`; baris `test` tidak disentuh saat preflight dan seleksi. Adegan utama mensyaratkan `rgb.png` serta metadata ukuran, socket, dan intrinsik. Mode `main-experiment` membuka test setelah geometri, threshold, dan model dibekukan. Mode itu tetap terkunci oleh persetujuan §9.2 dan `allow_training=false`.
 
 ## Batas integrasi profil utama
 
-Rencana `plan` dapat memvalidasi kuota dan menghasilkan penugasan fold dari manifest utama. Eksekutor 5-fold, pemeringkatan 11A/11B, seleksi ambang utama, serta ekspor hasil utama belum terhubung ke runner.
+Rencana `plan` memvalidasi kuota dan menghasilkan penugasan fold dari manifest utama. Eksekutor lima lipatan memilih 18 konfigurasi dari prediksi OOF, memilih ambang baseline/D2 dengan himpunan lubang tetap, melatih ulang pada development, lalu mengevaluasi test. Baseline-B dan 18 kondisi Raw/PP dilaporkan terpisah.
 
-Contoh berikut hanya mendokumentasikan alur pilot yang sudah ada. Jangan jalankan sebelum izin komputasi dan keputusan metodologi disetujui. Profil dan semua gerbang tetap terkunci bawaan.
+Contoh berikut mendokumentasikan alur pilot lama. Mode utama `main-experiment` memerlukan token tersendiri. Jangan jalankan perintah komputasi sebelum prasyarat metodologi disetujui; gerbang tetap terkunci bawaan.
 
 1. `validate`, `plan`, lalu `preflight` dengan satu manifest yang sama.
 2. `prepare-features` setelah izin persiapan fitur. Verifikasi feature cache lengkap sebelum fold.

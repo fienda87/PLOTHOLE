@@ -58,6 +58,41 @@ def tiny_prediction(path: Path) -> str:
 
 
 class KaggleRegressionTests(unittest.TestCase):
+    def test_main_package_requires_split_and_includes_rgb_without_mixing(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td); data = root / "data"; data.mkdir()
+            manifest = root / "main.csv"
+            fields = ["session_id", "path_rel", "role", "split", "scene_type"]
+            rows = [{"session_id": "D1", "path_rel": "raw/D1", "role": "main", "split": "development", "scene_type": "positive"},
+                    {"session_id": "T1", "path_rel": "raw/T1", "role": "main", "split": "test", "scene_type": "positive"}]
+            with manifest.open("w", encoding="utf-8", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
+                writer.writeheader(); writer.writerows(rows)
+            for row in rows:
+                folder = data / row["path_rel"]
+                folder.mkdir(parents=True)
+                for name in ("depth_frames.npy", "K.npy", "labels_gt.npy", "meta.json", "rgb.png"):
+                    (folder / name).write_bytes(name.encode())
+            with self.assertRaisesRegex(ValueError, "explicit_development_or_test_split"):
+                build_plan(data, manifest)
+            invalid_manifest = root / "invalid-split.csv"
+            invalid_rows = [dict(row) for row in rows]
+            invalid_rows[0]["split"] = "pilot"
+            with invalid_manifest.open("w", encoding="utf-8", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
+                writer.writeheader(); writer.writerows(invalid_rows)
+            with self.assertRaisesRegex(ValueError, "invalid_split"):
+                build_plan(data, invalid_manifest, split="development")
+            plan = build_plan(data, manifest, split="development")
+            self.assertEqual([row["session_id"] for row in plan["rows"]], ["D1"])
+            self.assertEqual(len(plan["entries"]), 5)
+            archive = root / "development.zip"
+            result = write_archive(plan, archive)
+            self.assertEqual(result["session_ids"], ["D1"])
+            with ZipFile(archive) as packed:
+                self.assertIn("sessions/D1/rgb.png", packed.namelist())
+                self.assertNotIn("sessions/T1/rgb.png", packed.namelist())
+
     def test_data_zip_rewrites_manifest_and_preflight_uses_same_root(self):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)

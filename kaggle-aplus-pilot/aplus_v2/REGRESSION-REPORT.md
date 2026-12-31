@@ -1,19 +1,18 @@
 # Regression report — A+ Kaggle package
 
-## Hasil aktual 31 Desember 2026 · revisi prompt 28.1
+## Hasil aktual 31 Desember 2026 · perbaikan audit v28
 
-Pemeriksaan dilakukan pada `kaggle-aplus-pilot/aplus_v2`, tanpa training, model fit, inferensi, ekstraksi fitur nyata, benchmark, eksekusi notebook, Kaggle, upload, atau pembacaan data uji.
+Pemeriksaan dilakukan pada `kaggle-aplus-pilot/aplus_v2`, tanpa training model aktual, inferensi aktual, ekstraksi fitur nyata, benchmark, eksekusi notebook, Kaggle, upload, atau pembacaan data uji.
 
 | Pemeriksaan | Hasil |
 |---|---|
-| Tes aman terpilih dari `test_safe.py` dan `test_regressions.py` | 42 lulus, 0 gagal |
-| Tes sengaja dilewati | 3: entrypoint fit/predict, controller dengan fake fit, dan refit bidang |
-| AST Python | 26 modul berhasil diparse |
-| Notebook pilot | JSON valid, 7 sel; tidak dijalankan |
-| `python -B -m aplus_v2 --help` | Lulus |
-| `validate` profil `main_pending` | Konfigurasi valid; manifest template kosong seperti yang diharapkan; `protocol_ready=false` |
+| `test_safe.py` dan `test_regressions.py` | 52 lulus, 0 gagal, 0 dilewati |
+| `python -m compileall -q aplus_v2` | Lulus |
+| Schema config `main_pending` dan `e2_pretest` | Valid; manifest template kosong dan gerbang eksekusi tetap tertutup |
+| CLI mode `main-experiment` | Tersedia; guard diuji dengan manifest hilang sebelum training |
+| Runtime Kaggle dan notebook | Tidak dijalankan |
 
-Perintah tes memakai `unittest.TestSuite` eksplisit dan mengecualikan tiga tes di atas agar tidak menyentuh fungsi fit atau estimator bidang. Satu fixture D6 menghasilkan peringatan NumPy `All-NaN slice encountered` untuk piksel sintetis tanpa depth valid; tes tetap lulus dan sigma untuk piksel itu tidak tersedia.
+Perintah tes: `python -B -m unittest aplus_v2.tests.test_safe aplus_v2.tests.test_regressions`. Tiga tes menggunakan stub atau guard izin; tidak ada training model. Fixture D6 menghasilkan peringatan NumPy untuk piksel sintetis tanpa depth valid; sigma piksel itu tetap tercatat tidak tersedia.
 
 Perubahan pada sesi ini:
 
@@ -22,10 +21,18 @@ Perubahan pada sesi ini:
 - Sampler produksi memilih aturan utama saat profil `main_pending` dan `scene_type` tersedia.
 - Preflight utama mensyaratkan RGB dan metadata ukuran, socket, serta intrinsik tanpa membaca payload RGB.
 - Preflight profil utama membatasi pemeriksaan metadata dan header ke baris development; baris test tidak disentuh.
-- Validasi bundle menangani nilai ambang sensitivitas nonnumerik sebagai error.
-- Eksekusi `main_pending` dihentikan eksplisit sebelum manifest karena controller 5-fold belum terintegrasi.
+- H05 menetapkan IoU/precision/F1 nol dan recall NA saat GT kosong tetapi prediksi positif; kondisi kosong-keduanya tetap NA.
+- Seleksi ambang D2 memakai bilangan integer dan menolak set scene atau penyebut yang berbeda.
+- Mode utama memakai Baseline-A mentah, Baseline-B PP, empat lipatan StratifiedGroupKFold lima fold, dan evaluasi test setelah seleksi serta refit development.
+- Hasil test yang gagal dicatat tanpa seleksi ulang; bundle tidak berstatus `ready` jika ada kegagalan test.
+- Profil E2 terpisah dan hanya untuk preflight. Packager utama mewajibkan split dan memasukkan RGB.
+- Sampling menyimpan indeks fold terpilih dan fit final yang sama untuk M1–M4.
+- C14 memberi status `ok`, `warning`, `unassessed`, atau `failed`; warning tidak menggugurkan kandidat dan batas tetap pending.
+- D6 menyediakan geometri per prefix, kestabilan median, statistik σz kelas/tepi/interior, serta tiga SVG untuk kehilangan/stabilitas, distribusi σz, dan peta prefix.
+- Konfigurasi utama memisahkan keluaran RQ1 dari empat kontras RQ2 dan mencatat C14 sebagai pending.
+- Lipatan StratifiedGroupKFold hanya menerima rekaman `role=main`; validasi geometri menyimpan status evaluasi positif dan FPR negatif per kandidat.
 
-Profil utama belum siap dieksekusi. Helper dan kontrak yang diuji tidak membuktikan integrasi lima lipatan, performa nyata, atau kompatibilitas Kaggle.
+Profil utama tetap belum siap dijalankan. Integrasi kode belum membuktikan hasil fit, evaluasi test, performa nyata, kompatibilitas Kaggle, atau integritas dataset lapangan.
 
 ## Arsip hasil 29 Desember 2026
 

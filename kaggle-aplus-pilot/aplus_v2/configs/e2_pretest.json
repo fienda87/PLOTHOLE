@@ -1,0 +1,224 @@
+{
+  "profile": "e2_pretest",
+  "run_id": "TBD_RUN_ID",
+  "seed": 0,
+  "sessions": [],
+  "manifest": "aplus_v2/templates/manifest_e2_template.csv",
+  "paths": {
+    "data_root": "../data",
+    "scratch_root": "./scratch",
+    "output_root": "./output",
+    "checkpoint_source": "",
+    "feature_cache_source": ""
+  },
+  "sampling": {
+    "max_points_per_hole": 10000,
+    "algorithm": "deterministic_proportional_stratified_no_replacement",
+    "deterministic": true,
+    "group_by": "session_id"
+  },
+  "features": {
+    "windows_px": [
+      21,
+      31,
+      41
+    ],
+    "min_valid_points_abs": 200,
+    "sigma_support_min": 3,
+    "sigma_support_rule": "max(3, ceil(T/2))",
+    "sigma_ddof": 0,
+    "sigma_units": "mm",
+    "coord_units": "m",
+    "depth_valid": "finite_and_positive",
+    "impute_sigma": "median_train_fold_only",
+    "main_vdepth": null,
+    "pilot_vdepth": {
+      "status": "historical_pilot_temporary_not_main_final",
+      "margin_l": 250,
+      "margin_r": 200,
+      "margin_t": 0,
+      "margin_b": 0,
+      "band_near_m": 0.2,
+      "band_far_m": 0.15,
+      "zmed_box_xyxy": [
+        250,
+        1079,
+        120,
+        600
+      ],
+      "min_depth_m": 0.05,
+      "max_depth_m": 3.0,
+      "source": "research-context/DATASET-ACQUISITION.md; config/validity-2026-12-24-pilot.json"
+    }
+  },
+  "plane": {
+    "method": "ransac_peripheral_b2",
+    "sor_k": 20,
+    "sor_std_mul": 2.0,
+    "voxel_mm_candidates": [
+      2,
+      5
+    ],
+    "ransac_iters": 2000,
+    "ransac_inlier_mm_candidates": [
+      3,
+      5,
+      7
+    ],
+    "refit_passes": 2,
+    "refit_residual_mm": 5.0,
+    "orient_normal_to_camera": true,
+    "c14_limits": null,
+    "c14_limits_status": "pending_pretest",
+    "box_center_excluded_for_initial_candidates_only": true,
+    "center_box_xyxy_1280x720": [
+      400,
+      880,
+      210,
+      510
+    ],
+    "center_box_convention": "x0_x1_y0_y1_inclusive_verified_in_plane.py"
+  },
+  "logistic": {
+    "models": {
+      "M1": [
+        "h"
+      ],
+      "M2": [
+        "h",
+        "theta",
+        "kappa",
+        "R"
+      ],
+      "M3": [
+        "h",
+        "sigma_z"
+      ],
+      "M4": [
+        "h",
+        "theta",
+        "kappa",
+        "R",
+        "sigma_z"
+      ]
+    },
+    "a3_mapping_order": [
+      "H0",
+      "D0",
+      "H1",
+      "D1"
+    ],
+    "loss": "mean_log_loss_plus_l2",
+    "l2_lambda": 0.01,
+    "penalize_intercept": false,
+    "prob_threshold": 0.5,
+    "solver": "newton_irls_stable",
+    "max_iters": 60,
+    "step_atol": 1e-08
+  },
+  "thresholds": {
+    "baseline_t_hole_mm": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "model_sensitivity_hundredths": [],
+    "baseline_tie_break": [
+      "closest_to_5mm",
+      "smaller"
+    ],
+    "baseline_component_connectivity": 8,
+    "baseline_fill_holes": true
+  },
+  "evaluation": {
+    "outer": "nested_leave_one_group_out",
+    "inner": "nested_leave_one_group_out_within_outer_train",
+    "primary_metric": "macro_iou_pothole_per_group",
+    "secondary_metrics": [
+      "f1",
+      "precision",
+      "recall",
+      "ap_continuous_score"
+    ],
+    "contrasts_pp": {
+      "RQ1": [],
+      "RQ2": [
+        "M2-M1",
+        "M4-M3",
+        "M3-M1",
+        "M4-M2"
+      ]
+    },
+    "rq1_outputs": [
+      "baseline_and_M1_M4_iou_f1",
+      "confirmed_negative_macro_fpr"
+    ],
+    "paired_unit": "physical_hole_id",
+    "validation_group": "physical_hole_id",
+    "sampling_unit": "physical_hole_id",
+    "domain": "Veval_shared_per_session",
+    "vdepth_excludes_gt_and_scores": true,
+    "report_near_mm": 2,
+    "report_edge_px": 2,
+    "candidate_selection_rule": "PROPOSAL_ONLY_mean_iou_equal_group_and_model_weight_then_deterministic_tiebreak",
+    "candidate_selection_frozen": false,
+    "selection_rule_approved": false,
+    "candidate_tiebreak_approved": false,
+    "model_sensitivity_rule": null
+  },
+  "qc": {
+    "distance_nominal_m": 0.7,
+    "distance_tolerance_m": 0.02,
+    "distance_tolerance_status": "pending_pretest",
+    "fps": 15,
+    "b02_frame_prefixes": [
+      5,
+      10,
+      15,
+      20,
+      27,
+      30
+    ],
+    "t_status": "pilot_uses_actual_frames_pending_e2_for_main",
+    "drift_metric": "P95_minus_P5_median_depth_center_roi_mm",
+    "drift_threshold_mm": 5.0,
+    "drift_threshold_status": "pending_e2",
+    "validity_coverage_target": 0.95,
+    "validity_coverage_status": "pretest_target_not_exclusion_rule",
+    "main_pretest_approvals": {
+      "vdepth": false,
+      "frames": false,
+      "drift": false,
+      "registration": false,
+      "active_area": false,
+      "c14": false
+    }
+  },
+  "resources": {
+    "row_block": 24,
+    "target_peak_mb": 800,
+    "threads": 1,
+    "random_seed_fixed": true
+  },
+  "safety": {
+    "allow_training": false,
+    "require_explicit_execute": true,
+    "require_new_or_resumable_run": true,
+    "allow_real_data_feature_extraction": false,
+    "allow_network": false,
+    "dry_run_only_default": true,
+    "execute_token_env": "APLUS_CONFIRM_TOKEN",
+    "allow_aggregate": false
+  },
+  "notes": {
+    "pilot_identity_warning": "physical_hole_id pilot belum diverifikasi; LOSO diagnostik saja. Jangan klaim LOHO per lubang fisik.",
+    "main_activation_blocked": false,
+    "e2_status": "preflight_and_d6_only_no_training"
+  }
+}

@@ -8,8 +8,9 @@ from pathlib import Path
 
 PROFILE_PILOT = "pilot_existing"
 PROFILE_PILOT_DIAGNOSTIC = "pilot_diagnostic_session"
+PROFILE_E2 = "e2_pretest"
 PROFILE_MAIN = "main_pending"
-PROFILES = {PROFILE_PILOT, PROFILE_PILOT_DIAGNOSTIC, PROFILE_MAIN}
+PROFILES = {PROFILE_PILOT, PROFILE_PILOT_DIAGNOSTIC, PROFILE_E2, PROFILE_MAIN}
 
 WINDOWS = [21, 31, 41]
 VOXELS_MM = [2, 5]
@@ -29,6 +30,7 @@ MODE_TOKENS = {
     "one-fold": "I_UNDERSTAND_ONE_FOLD_TRAINING",
     "resume": "I_UNDERSTAND_RESUME_TRAINING",
     "aggregate": "I_UNDERSTAND_AGGREGATION_ONLY",
+    "main-experiment": "I_UNDERSTAND_MAIN_EXPERIMENT",
 }
 
 
@@ -52,7 +54,8 @@ def default_config(profile: str = PROFILE_PILOT) -> dict:
         "run_id": "TBD_RUN_ID",
         "seed": 0,
         "sessions": [],
-        "manifest": "aplus_v2/templates/manifest_template.csv",
+        "manifest": ("aplus_v2/templates/manifest_e2_template.csv" if profile == PROFILE_E2
+                     else "aplus_v2/templates/manifest_template.csv"),
         "paths": {
             "data_root": "../data",
             "scratch_root": "./scratch",
@@ -65,6 +68,7 @@ def default_config(profile: str = PROFILE_PILOT) -> dict:
             "algorithm": "deterministic_proportional_stratified_no_replacement",
             "deterministic": True,
             "group_by": ("road_id" if profile == PROFILE_MAIN else
+                         "session_id" if profile == PROFILE_E2 else
                          "session_id_proxy" if profile == PROFILE_PILOT_DIAGNOSTIC else "physical_hole_id"),
         },
         "features": {
@@ -97,6 +101,8 @@ def default_config(profile: str = PROFILE_PILOT) -> dict:
             "refit_passes": 2,
             "refit_residual_mm": 5.0,
             "orient_normal_to_camera": True,
+            "c14_limits": None,
+            "c14_limits_status": "pending_pretest",
             "box_center_excluded_for_initial_candidates_only": True,
             "center_box_xyxy_1280x720": [400, 880, 210, 510],
             "center_box_convention": "x0_x1_y0_y1_inclusive_verified_in_plane.py",
@@ -127,10 +133,14 @@ def default_config(profile: str = PROFILE_PILOT) -> dict:
         "evaluation": {
             "outer": "stratified_group_5fold_development_only" if profile == PROFILE_MAIN else "nested_leave_one_group_out",
             "inner": "none_five_fold_development_only" if profile == PROFILE_MAIN else "nested_leave_one_group_out_within_outer_train",
-            "primary_metric": "macro_iou_pothole_per_group",
+            "primary_metric": ("macro_iou_pothole_per_hole" if profile == PROFILE_MAIN else "macro_iou_pothole_per_group"),
             "secondary_metrics": ["f1", "precision", "recall", "ap_continuous_score"],
-            "contrasts_pp": {"RQ1": ["M2-M1", "M4-M3"], "RQ2": ["M3-M1", "M4-M2"]},
-            "paired_unit": "physical_hole_id" if profile != PROFILE_PILOT_DIAGNOSTIC else "session_proxy_group",
+            "contrasts_pp": {"RQ1": [], "RQ2": ["M2-M1", "M4-M3", "M3-M1", "M4-M2"]},
+            "rq1_outputs": ["baseline_and_M1_M4_iou_f1", "confirmed_negative_macro_fpr"],
+            "paired_unit": ("hole_id" if profile == PROFILE_MAIN else
+                            "session_proxy_group" if profile == PROFILE_PILOT_DIAGNOSTIC else "physical_hole_id"),
+            "validation_group": "road_id" if profile == PROFILE_MAIN else "physical_hole_id",
+            "sampling_unit": "session_id" if profile == PROFILE_MAIN else "physical_hole_id",
             "domain": "Veval_shared_per_session",
             "vdepth_excludes_gt_and_scores": True,
             "report_near_mm": 2,
@@ -146,7 +156,7 @@ def default_config(profile: str = PROFILE_PILOT) -> dict:
             "distance_tolerance_m": 0.02,
             "distance_tolerance_status": "pending_pretest",
             "fps": 15,
-            "t_candidates": [15, 30, 60, 120],
+            "b02_frame_prefixes": [5, 10, 15, 20, 27, 30],
             "t_status": "pilot_uses_actual_frames_pending_e2_for_main",
             "drift_metric": "P95_minus_P5_median_depth_center_roi_mm",
             "drift_threshold_mm": 5.0,
@@ -169,7 +179,7 @@ def default_config(profile: str = PROFILE_PILOT) -> dict:
         "notes": {
             "pilot_identity_warning": "physical_hole_id pilot belum diverifikasi; LOSO diagnostik saja. Jangan klaim LOHO per lubang fisik.",
             "main_activation_blocked": profile == PROFILE_MAIN,
-            "e2_status": "pending_user_decision",
+            "e2_status": "preflight_and_d6_only_no_training" if profile == PROFILE_E2 else "separate_profile_required",
         },
     }
 
@@ -240,6 +250,16 @@ def validate_config(cfg: dict) -> list[str]:
         errors.append("invalid:evaluation.outer")
     if ev.get("primary_metric") not in {"macro_iou_pothole_per_hole", "macro_iou_pothole_per_group"}:
         errors.append("invalid:evaluation.primary_metric")
+    if profile == PROFILE_MAIN:
+        expected_contrasts = {"RQ1": [], "RQ2": ["M2-M1", "M4-M3", "M3-M1", "M4-M2"]}
+        if ev.get("primary_metric") != "macro_iou_pothole_per_hole":
+            errors.append("invalid:main_primary_metric_must_be_per_hole")
+        if ev.get("contrasts_pp") != expected_contrasts or ev.get("paired_unit") != "hole_id":
+            errors.append("invalid:main_rq_or_paired_unit")
+        if ev.get("validation_group") != "road_id" or ev.get("sampling_unit") != "session_id":
+            errors.append("invalid:main_group_or_sampling_unit")
+        if "t_candidates" in cfg.get("qc", {}) or cfg.get("qc", {}).get("b02_frame_prefixes") != [5, 10, 15, 20, 27, 30]:
+            errors.append("invalid:main_b02_prefixes")
     # type checks only; locked-default is policy, not schema
     for k in ("allow_training", "require_explicit_execute", "allow_real_data_feature_extraction"):
         if not isinstance(safety.get(k), bool):
@@ -286,7 +306,7 @@ def assert_execution_authorized(cfg: dict, *, mode: str, execute: bool, confirm_
     if mode not in allow_modes or mode not in MODE_TOKENS:
         raise PermissionError(f"execution_blocked:unsupported_mode:{mode}")
     s = cfg.get("safety", {})
-    if mode in {"one-fold", "resume"} and not s.get("allow_training", False):
+    if mode in {"one-fold", "resume", "main-experiment"} and not s.get("allow_training", False):
         raise PermissionError("execution_blocked:safety.allow_training=false")
     if mode == "prepare-features" and not s.get("allow_real_data_feature_extraction", False):
         raise PermissionError("execution_blocked:safety.allow_real_data_feature_extraction=false")

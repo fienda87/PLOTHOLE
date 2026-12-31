@@ -57,3 +57,39 @@ def qc_drift_ok(D_mm: float | None, threshold_mm: float = 5.0) -> bool | None:
     if D_mm is None or not np.isfinite(D_mm):
         return None
     return float(D_mm) <= float(threshold_mm)
+
+
+def c14_plane_status(plane: dict, limits: dict | None = None) -> dict:
+    """C14 is advisory: a weak fit warns; a failed fit remains candidate-specific failure."""
+    if not plane.get("ok", False):
+        return {"status": "failed", "reasons": [str(plane.get("reason") or "plane_fit_failed")],
+                "limits_status": "not_applicable"}
+    if not isinstance(limits, dict) or not limits:
+        return {"status": "unassessed", "reasons": ["c14_limits_pending"], "limits_status": "pending"}
+    required = {"inlier_ratio_min", "plane_rms_mm_max", "side_support_min"}
+    if not required.issubset(limits):
+        return {"status": "unassessed", "reasons": ["c14_limits_incomplete"],
+                "limits_status": "incomplete", "missing_limits": sorted(required - set(limits))}
+    if (not np.isfinite(float(limits["inlier_ratio_min"])) or
+            not 0.0 <= float(limits["inlier_ratio_min"]) <= 1.0 or
+            not np.isfinite(float(limits["plane_rms_mm_max"])) or
+            float(limits["plane_rms_mm_max"]) < 0.0 or int(limits["side_support_min"]) < 0):
+        raise ValueError("c14_limits_invalid")
+    reasons = []
+    ratio_min = limits.get("inlier_ratio_min")
+    if ratio_min is not None and (plane.get("inlier_ratio") is None or
+                                  float(plane["inlier_ratio"]) < float(ratio_min)):
+        reasons.append("inlier_ratio_below_limit")
+    rms_max = limits.get("plane_rms_mm_max")
+    if rms_max is not None and (plane.get("plane_rms_mm") is None or
+                                float(plane["plane_rms_mm"]) > float(rms_max)):
+        reasons.append("plane_rms_above_limit")
+    side_min = limits.get("side_support_min")
+    refit = int(limits.get("support_refit", 2))
+    if side_min is not None:
+        for side in ("left", "right", "top", "bottom"):
+            key = f"refit{refit}_support_{side}"
+            if plane.get(key) is None or int(plane[key]) < int(side_min):
+                reasons.append(f"{side}_support_below_limit")
+    return {"status": "warning" if reasons else "ok", "reasons": reasons,
+            "limits_status": "configured", "limits": dict(limits)}

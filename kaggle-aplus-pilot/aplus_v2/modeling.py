@@ -35,7 +35,7 @@ def objective(w: np.ndarray, design: np.ndarray, y: np.ndarray, alpha: float) ->
 def fit_logistic_irls(X: np.ndarray, y: np.ndarray, *, alpha: float = 0.01,
                       max_iters: int = 60, atol: float = 1e-8,
                       permit: ExecutionPermit | None = None) -> dict:
-    require_permit(permit, {"one-fold", "resume"})
+    require_permit(permit, {"one-fold", "resume", "main-experiment"})
     X = np.asarray(X, dtype=np.float64)
     y = np.asarray(y, dtype=np.float64).reshape(-1)
     if X.ndim != 2 or X.shape[0] != y.size or not y.size or not np.isfinite(X).all():
@@ -90,7 +90,7 @@ def fit_logistic_irls(X: np.ndarray, y: np.ndarray, *, alpha: float = 0.01,
 
 
 def predict_proba(X: np.ndarray, model: dict, *, permit: ExecutionPermit | None = None) -> np.ndarray:
-    require_permit(permit, {"one-fold", "resume"})
+    require_permit(permit, {"one-fold", "resume", "main-experiment"})
     X = np.asarray(X, dtype=np.float64)
     w = np.asarray(model["weights"], dtype=np.float64)
     if X.ndim != 2 or X.shape[1] + 1 != w.size or not np.isfinite(X).all():

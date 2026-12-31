@@ -5,9 +5,9 @@ Paket ini menyiapkan pipeline A+ segmentasi biner per titik dari OAK-D Lite. Per
 ## Status
 
 - Sumber aktif berada di `kaggle-aplus-pilot/aplus_v2`; notebook yang tersedia tetap notebook pilot historis.
-- Profil pilot mempertahankan perilaku lama. Profil utama memuat konfigurasi v28, validasi manifest, rencana 5-fold berkelompok, sampling, metrik, audit D6, dan format bundle.
+- Profil pilot mempertahankan perilaku lama. Profil `e2_pretest` hanya untuk preflight. Profil utama memuat eksekutor v28 lima lipatan, seleksi geometri/threshold, evaluasi tertunda, sampling bersama, dan ekspor bundle.
 - Aturan seleksi geometri 11A/11B sudah tercatat pada log v28. Parameter §9.2 tetap tertunda; `main_pending` terkunci.
-- Runner training saat ini masih memakai controller nested group-LOO untuk profil lama. Controller eksekusi utama 5-fold belum diintegrasikan dan mode `main_pending` berhenti aman sebelum membaca manifest.
+- Runner profil lama tetap memakai nested group-LOO. Profil utama memakai mode terpisah `main-experiment` dan tetap menunggu seluruh prasyarat serta izin training.
 - Pemeriksaan sesi utama memeriksa keberadaan RGB serta metadata registrasi tanpa membaca payload RGB. Label atau data uji akhir tidak dibuka selama pekerjaan ini.
 - Uji lokal memakai fixture sintetis dan fungsi murni terpilih. Tidak ada training, inferensi, ekstraksi fitur nyata, pencarian parameter, benchmark, notebook run, Kaggle, atau upload.
 
@@ -16,7 +16,7 @@ Paket ini menyiapkan pipeline A+ segmentasi biner per titik dari OAK-D Lite. Per
 - `config.py`, `manifest.py`, `dataio.py`: skema, pengelompokan, preflight header.
 - `features.py`, `plane.py`, `pipeline.py`: statistik temporal, geometri lokal, bidang, domain bersama, dan pengendali lipatan.
 - `modeling.py`, `sampling.py`, `metrics.py`, `baseline.py`: model, sampling, baseline, dan evaluasi.
-- `runner.py`, `cli.py`, `security.py`: jalur pilot dan gerbang izin per mode; controller utama 5-fold belum tersedia.
+- `runner.py`, `cli.py`, `security.py`: jalur pilot dan utama dengan gerbang izin per mode.
 - `configs/`, `templates/`, `notebooks/pilot_aplus.ipynb`: contoh konfigurasi, manifest, notebook aman.
 - `tools/package_data.py`: pratinjau berkas data dan arsip allowlist eksplisit.
 
@@ -41,4 +41,4 @@ Baca [README-KAGGLE.md](README-KAGGLE.md) dan [CLOUD-INPUTS.md](CLOUD-INPUTS.md)
 
 Jangan mengubah safety flag sampai protokol siap dan mahasiswa menyetujui aturan kandidat. Token konfirmasi terikat pada mode, profil, dan `run_id`. Satu pemanggilan `one-fold` hanya menerima satu `--group-id`. `resume --all-remaining` memerlukan pemanggilan terpisah dan izin mode resume. Contoh lengkap hanya ada pada Markdown `README-KAGGLE.md`; tidak berjalan otomatis.
 
-Konfigurasi utama tetap memerlukan persetujuan parameter §9.2. Walaupun gerbang itu dibuka, eksekusi `main_pending` tetap menolak jalan sampai controller utama 5-fold tersedia. Tidak ada konfigurasi yang mengubah runner LOHO lama menjadi eksperimen utama.
+Konfigurasi utama tetap memerlukan persetujuan parameter §9.2 dan izin eksekusi eksplisit. Controller lima lipatan sudah terintegrasi, tetapi belum dijalankan atau diverifikasi dengan training maupun data nyata. Runner LOHO lama tetap terpisah dari eksperimen utama.

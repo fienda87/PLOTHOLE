@@ -56,7 +56,7 @@ def verify_each_group_tested_once(groups: list[str], splits: list[dict]) -> bool
 def stratified_group_folds(rows: list[dict], *, seed: int = 0, n_splits: int = 5) -> list[dict]:
     """Plan development-only folds by road_id and scene_type; never reads scores or test rows."""
     from sklearn.model_selection import StratifiedGroupKFold
-    dev = [r for r in rows if r.get("split") == "development"]
+    dev = [r for r in rows if r.get("role") == "main" and r.get("split") == "development"]
     if not dev:
         raise ValueError("development_manifest_empty")
     scenes = [str(r.get("scene_type", "")) for r in dev]

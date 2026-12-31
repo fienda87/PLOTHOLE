@@ -9,18 +9,19 @@ import sys
 import zipfile
 
 ALLOWLIST = ("depth_frames.npy", "K.npy", "labels_gt.npy", "meta.json")
+MAIN_ALLOWLIST = (*ALLOWLIST, "rgb.png")
 SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}\Z")
 
 
 def session_member(session_id: str, filename: str) -> str:
     if not SESSION_ID.fullmatch(session_id) or session_id in {".", ".."}:
         raise ValueError(f"invalid_session_id:{session_id!r}")
-    if filename not in ALLOWLIST:
+    if filename not in MAIN_ALLOWLIST:
         raise ValueError(f"file_not_allowlisted:{filename}")
     return PurePosixPath("sessions", session_id, filename).as_posix()
 
 
-def build_plan(data_root: Path, manifest: Path) -> dict:
+def build_plan(data_root: Path, manifest: Path, *, split: str | None = None) -> dict:
     root = data_root.resolve()
     if not root.is_dir():
         raise FileNotFoundError(f"data_root_not_found:{root}")
@@ -41,6 +42,16 @@ def build_plan(data_root: Path, manifest: Path) -> dict:
     seen_sources: set[Path] = set()
     seen_members: set[str] = set()
     excluded_ids: list[str] = []
+    is_main = any((row.get("role") or "").strip().lower() == "main" for row in local_rows)
+    if is_main and split not in {"development", "test"}:
+        raise ValueError("main_package_requires_explicit_development_or_test_split")
+    if is_main and any((row.get("role") or "").strip().lower() not in {"main", "excluded"} for row in local_rows):
+        raise ValueError("main_package_cannot_mix_profiles")
+    if is_main and any((row.get("role") or "").strip().lower() == "main" and
+                       (row.get("split") or "").strip().lower() not in {"development", "test"}
+                       for row in local_rows):
+        raise ValueError("main_manifest_contains_invalid_split")
+    allowlist = MAIN_ALLOWLIST if is_main else ALLOWLIST
     for row in local_rows:
         sid = (row.get("session_id") or "").strip()
         if sid in seen_ids:
@@ -48,6 +59,8 @@ def build_plan(data_root: Path, manifest: Path) -> dict:
         seen_ids.add(sid)
         if (row.get("role") or "").strip().lower() == "excluded":
             excluded_ids.append(sid)
+            continue
+        if is_main and (row.get("split") or "").strip().lower() != split:
             continue
         rel_text = (row.get("path_rel") or "").strip().replace("\\", "/")
         rel = PurePosixPath(rel_text)
@@ -59,7 +72,7 @@ def build_plan(data_root: Path, manifest: Path) -> dict:
         if source_dir in seen_sources:
             raise ValueError(f"duplicate_session_path:{sid}:{rel_text}")
         seen_sources.add(source_dir)
-        for filename in ALLOWLIST:
+        for filename in allowlist:
             source = source_dir / filename
             member = session_member(sid, filename)
             if member in seen_members:
@@ -74,7 +87,8 @@ def build_plan(data_root: Path, manifest: Path) -> dict:
     if not packaged_rows:
         raise ValueError("manifest_contains_no_active_sessions")
     return {"entries": entries, "rows": packaged_rows, "fieldnames": fieldnames,
-            "excluded_ids": excluded_ids, "root": root}
+            "excluded_ids": excluded_ids, "root": root, "split": split if is_main else None,
+            "allowlist": allowlist}
 
 
 def manifest_bytes(plan: dict) -> bytes:
@@ -102,6 +116,12 @@ def validate_archive_structure(archive_path: Path, expected_plan: dict | None = 
         if not rows:
             raise ValueError("archive_manifest_empty")
         expected_members = {"manifest.csv"}
+        is_main = any((row.get("role") or "").strip().lower() == "main" for row in rows)
+        allowlist = MAIN_ALLOWLIST if is_main else ALLOWLIST
+        if is_main:
+            split_values = {(row.get("split") or "").strip().lower() for row in rows}
+            if len(split_values) != 1 or next(iter(split_values)) not in {"development", "test"}:
+                raise ValueError("archive_main_split_mixed_or_invalid")
         seen: set[str] = set()
         for row in rows:
             sid = (row.get("session_id") or "").strip()
@@ -111,7 +131,7 @@ def validate_archive_structure(archive_path: Path, expected_plan: dict | None = 
             expected_rel = PurePosixPath("sessions", sid).as_posix()
             if row.get("path_rel") != expected_rel:
                 raise ValueError(f"archive_manifest_path_mismatch:{sid}:{row.get('path_rel')}")
-            expected_members.update(session_member(sid, filename) for filename in ALLOWLIST)
+            expected_members.update(session_member(sid, filename) for filename in allowlist)
         if set(names) != expected_members:
             missing = sorted(expected_members - set(names))
             extra = sorted(set(names) - expected_members)
@@ -148,11 +168,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Preview or create a minimal allowlisted data archive")
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--split", choices=("development", "test"), default=None,
+                        help="required for main manifests; package only the selected split")
     parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--create-archive", action="store_true", help="explicitly create a data ZIP; preview is the default")
     args = parser.parse_args(argv)
     try:
-        plan = build_plan(args.data_root, args.manifest)
+        plan = build_plan(args.data_root, args.manifest, split=args.split)
         rows = plan["rows"]
         manifest_size = len(manifest_bytes(plan))
         file_rows = [(source, member, source.stat().st_size) for source, member in plan["entries"]]

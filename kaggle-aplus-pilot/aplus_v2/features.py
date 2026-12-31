@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
@@ -181,19 +182,34 @@ def coverage_report(gt: np.ndarray, vdepth: np.ndarray, veval: np.ndarray) -> di
 
 
 def audit_d6_prefixes(frames: np.ndarray, labels: np.ndarray, *, unit: str, active_mask: np.ndarray,
-                      depth_min_m: float, depth_max_m: float, geometry_masks: list[np.ndarray],
-                      prefixes: tuple[int, ...] = (5, 10, 15, 20, 27, 30)) -> list[dict]:
-    """Synthetic-testable B02/D6 audit. Caller supplies registered masks and pending limits."""
+                      depth_min_m: float, depth_max_m: float,
+                      geometry_masks: list[np.ndarray] | None = None,
+                      geometry_masks_by_prefix: dict[int, list[np.ndarray]] | None = None,
+                      prefixes: tuple[int, ...] = (5, 10, 15, 20, 27, 30),
+                      edge_width_px: int = 2, include_visual_maps: bool = False) -> list[dict]:
+    """Synthetic-testable B02/D6 audit; geometry support can vary by frame prefix."""
+    frames = np.asarray(frames)
+    labels = np.asarray(labels)
+    active_mask = np.asarray(active_mask)
     if frames.ndim != 3 or labels.shape != frames.shape[1:] or active_mask.shape != labels.shape:
         raise ValueError("d6_shape_mismatch")
     if unit not in {"m", "mm"} or not (0 < depth_min_m < depth_max_m):
         raise ValueError("d6_unit_or_depth_range_invalid")
-    if any(mask.shape != labels.shape for mask in geometry_masks):
-        raise ValueError("d6_geometry_shape_mismatch")
+    if edge_width_px < 1:
+        raise ValueError("d6_edge_width_invalid")
+    if geometry_masks is None and geometry_masks_by_prefix is None:
+        geometry_masks = []
+    for masks in ([geometry_masks] if geometry_masks is not None else []) + list((geometry_masks_by_prefix or {}).values()):
+        if any(np.asarray(mask).shape != labels.shape for mask in masks):
+            raise ValueError("d6_geometry_shape_mismatch")
     initial = np.asarray(labels, dtype=bool)
     active = np.asarray(active_mask, dtype=bool)
-    geom = np.logical_and.reduce([np.asarray(m, dtype=bool) for m in geometry_masks]) if geometry_masks else np.ones_like(active)
+    edge = initial & ~ndimage.binary_erosion(initial, structure=np.ones((3, 3), dtype=bool),
+                                              iterations=edge_width_px, border_value=0)
+    interior = initial & ~edge
     out = []
+    previous_depth = None
+    previous_count = None
     for count in prefixes:
         if count > frames.shape[0]:
             continue
@@ -201,6 +217,14 @@ def audit_d6_prefixes(frames: np.ndarray, labels: np.ndarray, *, unit: str, acti
         depth = stats["median_mm"]
         valid = np.isfinite(depth) & (depth > 0)
         in_range = valid & (depth > depth_min_m * 1000) & (depth < depth_max_m * 1000)
+        if geometry_masks_by_prefix is not None:
+            if int(count) not in geometry_masks_by_prefix:
+                raise ValueError(f"d6_geometry_prefix_missing:{count}")
+            prefix_geometry = geometry_masks_by_prefix[int(count)]
+        else:
+            prefix_geometry = geometry_masks or []
+        geom = (np.logical_and.reduce([np.asarray(m, dtype=bool) for m in prefix_geometry])
+                if prefix_geometry else np.ones_like(active))
         after_active = initial & active
         after_depth = after_active & valid
         after_range = after_depth & in_range
@@ -214,22 +238,182 @@ def audit_d6_prefixes(frames: np.ndarray, labels: np.ndarray, *, unit: str, acti
             raise AssertionError("d6_loss_accounting_mismatch")
         sig = stats["sigma_z_mm"]
         values = sig[np.isfinite(sig) & (sig >= 0)]
-        class_sigma = {}
-        for name, class_mask in (("positive", initial), ("nonpositive", ~initial)):
+        def summarize_sigma(class_mask):
             class_values = sig[class_mask & np.isfinite(sig) & (sig >= 0)]
-            class_sigma[name] = {"n": int(class_values.size),
-                                 "median": float(np.median(class_values)) if class_values.size else None,
-                                 "q1": float(np.percentile(class_values, 25)) if class_values.size else None,
-                                 "q3": float(np.percentile(class_values, 75)) if class_values.size else None}
+            return {"n": int(class_values.size),
+                    "median": float(np.median(class_values)) if class_values.size else None,
+                    "q1": float(np.percentile(class_values, 25)) if class_values.size else None,
+                    "q3": float(np.percentile(class_values, 75)) if class_values.size else None}
+        class_sigma = {"positive": summarize_sigma(initial), "nonpositive": summarize_sigma(~initial)}
+        region_sigma = {"edge": summarize_sigma(edge), "interior": summarize_sigma(interior)}
+        common_depth = valid if previous_depth is None else valid & np.isfinite(previous_depth)
+        median_stability = {"previous_frames": previous_count,
+                            "n_common_valid": int(common_depth.sum()),
+                            "median_abs_change_mm": (None if previous_depth is None or not common_depth.any()
+                                                     else float(np.median(np.abs(depth[common_depth] - previous_depth[common_depth])))),
+                            "p95_abs_change_mm": (None if previous_depth is None or not common_depth.any()
+                                                  else float(np.percentile(np.abs(depth[common_depth] - previous_depth[common_depth]), 95)))}
         n_imputable = int(np.count_nonzero(veval & ~np.isfinite(sig)))
-        out.append({"frames": int(count), "n_positive_initial": int(initial.sum()),
+        row = {"frames": int(count), "n_positive_initial": int(initial.sum()),
                     "n_positive_veval": int(positive_eval.sum()), "losses": losses,
                     "coverage": float(positive_eval.sum() / initial.sum()) if initial.any() else None,
+                    "n_veval": int(veval.sum()), "median_depth_stability_mm": median_stability,
                     "sigma_z_mm": {"n_observed": int(values.size),
                                    "median": float(np.median(values)) if values.size else None,
                                    "q1": float(np.percentile(values, 25)) if values.size else None,
                                    "q3": float(np.percentile(values, 75)) if values.size else None,
                                    "n_imputed_candidate": n_imputable,
                                    "imputed_fraction_veval": n_imputable / int(veval.sum()) if veval.any() else None},
-                    "sigma_z_by_class_mm": class_sigma})
+                    "sigma_z_by_class_mm": class_sigma, "sigma_z_by_region_mm": region_sigma}
+        if include_visual_maps:
+            row["visual_maps"] = {"median_depth_mm": depth.astype(np.float32),
+                                  "sigma_z_mm": sig.astype(np.float32),
+                                  "active_mask": active.astype(np.uint8),
+                                  "geometry_mask": geom.astype(np.uint8),
+                                  "positive_initial": initial.astype(np.uint8),
+                                  "positive_after_active": after_active.astype(np.uint8),
+                                  "positive_after_valid_depth": after_depth.astype(np.uint8),
+                                  "positive_after_depth_range": after_range.astype(np.uint8),
+                                  "veval": veval.astype(np.uint8),
+                                  "positive_veval": positive_eval.astype(np.uint8),
+                                  "edge_mask": edge.astype(np.uint8), "interior_mask": interior.astype(np.uint8)}
+        out.append(row)
+        previous_depth, previous_count = depth.copy(), int(count)
     return out
+
+
+def render_d6_visuals(audit_rows: list[dict], output_dir: str | Path) -> list[str]:
+    """Write dependency-free SVG summaries and per-prefix masks from an in-memory D6 audit."""
+    rows = list(audit_rows)
+    if not rows or any(not isinstance(row.get("visual_maps"), dict) for row in rows):
+        raise ValueError("d6_visual_maps_required")
+    output = Path(output_dir)
+    output.mkdir(parents=True, exist_ok=True)
+    output_names = ("d6_loss_and_stability.svg", "d6_sigma_class_region.svg", "d6_prefix_maps.svg")
+    if any((output / name).exists() for name in output_names):
+        raise FileExistsError("d6_visual_output_exists_refusing_overwrite")
+    names = ("median_depth_mm", "sigma_z_mm", "positive_initial", "positive_after_active",
+             "positive_after_valid_depth", "positive_after_depth_range", "positive_veval")
+
+    def svg_text(x, y, value, size=12, color="#222"):
+        return f'<text x="{x}" y="{y}" font-family="Arial,sans-serif" font-size="{size}" fill="{color}">{value}</text>'
+
+    # Overview: exclusive annotation losses by prefix and temporal median stability.
+    width, height = 980, 520
+    body = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
+            svg_text(18, 28, "D6: loss accounting and temporal stability", 18),
+            svg_text(24, 56, "Exclusive positive-label losses", 14)]
+    loss_names = ("outside_active_area", "invalid_depth", "outside_depth_range", "unsupported_geometry")
+    colors = ("#4778a8", "#e28e2c", "#55a868", "#c44e52")
+    max_loss = max(1, max(sum(int(r["losses"].get(k, 0)) for k in loss_names) for r in rows))
+    centers = np.linspace(130, 850, len(rows))
+    for x, row in zip(centers, rows):
+        y0 = 190
+        for key, color in zip(loss_names, colors):
+            value = int(row["losses"].get(key, 0))
+            bar_h = 100.0 * value / max_loss
+            y0 -= bar_h
+            body.append(f'<rect x="{x-22:.1f}" y="{y0:.1f}" width="44" height="{bar_h:.1f}" fill="{color}"/>')
+        body.append(svg_text(x-18, 210, str(row["frames"]), 11))
+    for i, (key, color) in enumerate(zip(loss_names, colors)):
+        body.append(f'<rect x="{25+i*220}" y="70" width="12" height="12" fill="{color}"/>')
+        body.append(svg_text(42+i*220, 81, key, 10))
+    body.append(svg_text(24, 242, "Frame prefix (bars are counts; colors follow legend)", 11, "#555"))
+    body.append(svg_text(24, 285, "Absolute change in median depth between consecutive prefixes (mm)", 14))
+    changes = [r["median_depth_stability_mm"].get("p95_abs_change_mm") for r in rows]
+    med_changes = [r["median_depth_stability_mm"].get("median_abs_change_mm") for r in rows]
+    values = [float(v) for v in changes + med_changes if v is not None and np.isfinite(v)]
+    max_change = max(values, default=1.0) or 1.0
+    for x, row, p95, median in zip(centers, rows, changes, med_changes):
+        for value, color, shift in ((median, "#4c72b0", -7), (p95, "#dd8452", 7)):
+            if value is None or not np.isfinite(value):
+                continue
+            bar_h = 115.0 * float(value) / max_change
+            body.append(f'<rect x="{x+shift-5:.1f}" y="{470-bar_h:.1f}" width="10" height="{bar_h:.1f}" fill="{color}"/>')
+        body.append(svg_text(x-18, 490, str(row["frames"]), 11))
+    body.extend([f'<rect x="28" y="310" width="12" height="12" fill="#4c72b0"/>', svg_text(45, 321, "median absolute change", 10),
+                 f'<rect x="210" y="310" width="12" height="12" fill="#dd8452"/>', svg_text(227, 321, "p95 absolute change", 10), "</svg>"])
+    summary_path = output / "d6_loss_and_stability.svg"
+    summary_path.write_text("\n".join(body), encoding="utf-8")
+
+    # Sigma summaries keep q1/median/q3 for class and boundary-region comparisons.
+    groups = ("positive", "nonpositive", "edge", "interior")
+    region_rows = []
+    for row in rows:
+        stats = {**row["sigma_z_by_class_mm"], **row["sigma_z_by_region_mm"]}
+        region_rows.append((int(row["frames"]), stats))
+    vals = [float(stat[statkey]) for _, stats in region_rows for key in groups
+            for stat in [stats[key]] for statkey in ("q1", "q3")
+            if stat.get(statkey) is not None and np.isfinite(stat[statkey])]
+    max_sigma = max(vals, default=1.0) or 1.0
+    sig_body = [f'<svg xmlns="http://www.w3.org/2000/svg" width="980" height="420" viewBox="0 0 980 420">',
+                svg_text(18, 28, "D6: sigma_z distributions by class and positive-region", 18)]
+    sig_colors = ("#4c72b0", "#dd8452", "#55a868", "#c44e52")
+    x_centers = np.linspace(120, 850, len(region_rows))
+    for i, (frames_n, stats) in enumerate(region_rows):
+        x = x_centers[i]
+        for j, (group, color) in enumerate(zip(groups, sig_colors)):
+            item = stats[group]
+            q1, q3, med = (item.get(k) for k in ("q1", "q3", "median"))
+            if q1 is None or q3 is None or med is None:
+                continue
+            px = x + (j - 1.5) * 18
+            y1, y3, ym = 360 - 280 * float(q1) / max_sigma, 360 - 280 * float(q3) / max_sigma, 360 - 280 * float(med) / max_sigma
+            sig_body.append(f'<line x1="{px:.1f}" y1="{y1:.1f}" x2="{px:.1f}" y2="{y3:.1f}" stroke="{color}" stroke-width="3"/>')
+            sig_body.append(f'<circle cx="{px:.1f}" cy="{ym:.1f}" r="4" fill="{color}"/>')
+        sig_body.append(svg_text(x-16, 390, str(frames_n), 11))
+    for i, (group, color) in enumerate(zip(groups, sig_colors)):
+        sig_body.append(f'<line x1="{30+i*225}" y1="55" x2="{45+i*225}" y2="55" stroke="{color}" stroke-width="3"/>')
+        sig_body.append(svg_text(51+i*225, 59, group, 10))
+    sig_body.extend([svg_text(18, 410, "Whiskers: q1–q3; dot: median σz (mm). X axis: frame prefix.", 11, "#555"), "</svg>"])
+    sigma_path = output / "d6_sigma_class_region.svg"
+    sigma_path.write_text("\n".join(sig_body), encoding="utf-8")
+
+    # Compact raster-like SVG tiles show depth, sigma and the exclusive loss stages.
+    tile_w, tile_h, columns, cell_w, cell_h = 128, 72, 3, 230, 105
+    map_items = [(row, name) for row in rows for name in names]
+    map_rows = math.ceil(len(map_items) / columns)
+    map_body = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{columns*cell_w}" height="{map_rows*cell_h}" viewBox="0 0 {columns*cell_w} {map_rows*cell_h}">',
+                svg_text(12, 20, "D6: per-prefix depth, temporal sigma, annotation and Veval maps", 16)]
+    depth_values = [np.asarray(r["visual_maps"]["median_depth_mm"]) for r in rows]
+    depth_parts = [a[np.isfinite(a)] for a in depth_values if np.isfinite(a).any()]
+    finite_depth = np.concatenate(depth_parts) if depth_parts else np.empty(0, dtype=np.float32)
+    depth_lo, depth_hi = (np.percentile(finite_depth, [5, 95]) if finite_depth.size else (0.0, 1.0))
+    sigma_values = [np.asarray(r["visual_maps"]["sigma_z_mm"]) for r in rows]
+    sigma_parts = [a[np.isfinite(a)] for a in sigma_values if np.isfinite(a).any()]
+    finite_sigma = np.concatenate(sigma_parts) if sigma_parts else np.empty(0, dtype=np.float32)
+    sigma_hi = float(np.percentile(finite_sigma, 95)) if finite_sigma.size else 1.0
+    for tile_i, (row, name) in enumerate(map_items):
+        col, grid_row = tile_i % columns, tile_i // columns
+        x0, y0 = col * cell_w + 8, grid_row * cell_h + 26
+        source = np.asarray(row["visual_maps"][name])
+        ys = np.linspace(0, source.shape[0] - 1, tile_h).astype(np.int64)
+        xs = np.linspace(0, source.shape[1] - 1, tile_w).astype(np.int64)
+        sampled = source[np.ix_(ys, xs)]
+        if name in {"positive_initial", "positive_after_active", "positive_after_valid_depth", "positive_after_depth_range", "positive_veval"}:
+            levels = np.where(sampled.astype(bool), 15, 1).astype(np.int8)
+            valid_pixels = np.ones(levels.shape, dtype=bool)
+            palette = {1: "#e4e8ed", 15: "#1769aa"}
+        else:
+            finite = np.isfinite(sampled)
+            lower, upper = (depth_lo, depth_hi) if name == "median_depth_mm" else (0.0, sigma_hi)
+            levels = np.zeros(sampled.shape, dtype=np.int8)
+            if upper <= lower:
+                upper = lower + 1.0
+            levels[finite] = 1 + np.clip(np.rint((sampled[finite] - lower) / (upper - lower) * 14), 0, 14).astype(np.int8)
+            valid_pixels = finite
+            palette = {level: f"#{level*17:02x}{level*17:02x}{level*17:02x}" for level in range(1, 16)}
+        map_body.append(svg_text(x0, y0-5, f"{row['frames']} frames · {name}", 9))
+        for level, color in palette.items():
+            parts = []
+            for yy in range(tile_h):
+                for xx in range(tile_w):
+                    if valid_pixels[yy, xx] and int(levels[yy, xx]) == level:
+                        parts.append(f"M{x0+xx} {y0+yy}h1v1h-1z")
+            if parts:
+                map_body.append(f'<path fill="{color}" d="{"".join(parts)}"/>')
+        map_body.append(f'<rect x="{x0}" y="{y0}" width="{tile_w}" height="{tile_h}" fill="none" stroke="#777" stroke-width="0.5"/>')
+    map_body.append("</svg>")
+    maps_path = output / "d6_prefix_maps.svg"
+    maps_path.write_text("\n".join(map_body), encoding="utf-8")
+    return [summary_path.name, sigma_path.name, maps_path.name]

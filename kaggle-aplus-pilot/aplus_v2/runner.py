@@ -19,8 +19,9 @@ from .manifest import (active_groups, check_main_activation, manifest_fingerprin
                        MANIFEST_IDENTITY_VERSION, summarize_manifest, validate_manifest, main_allocation_status,
                        write_main_assignments)
 from .splits import stratified_group_folds
-from .pipeline import (FEATURES_VERSION, aggregate_records, candidate_name, prepare_session_features,
-                       production_dependencies, production_group_data, run_outer_fold_controller)
+from .pipeline import (FEATURES_VERSION, CandidateSpecificFailure, aggregate_records, candidate_name,
+                       load_group_data, prepare_session_features, production_dependencies,
+                       production_group_data, run_main_five_fold_experiment, run_outer_fold_controller)
 from .security import _issue_permit
 
 
@@ -98,7 +99,26 @@ def _protocol_ready(cfg: dict, manifest_ok: bool) -> bool:
 def _rows_for_preflight(rows: list[dict], profile: str) -> list[dict]:
     if profile == "main_pending":
         return [row for row in rows if row.get("role") == "main" and row.get("split") == "development"]
+    if profile == "e2_pretest":
+        return [row for row in rows if row.get("role") == "pretest"]
     return rows
+
+
+def _feature_scope_rows(rows: list[dict], cfg: dict) -> list[dict]:
+    active = [row for row in rows if row.get("role", "").lower() != "excluded"]
+    if cfg.get("profile") == "main_pending":
+        return [row for row in active if row.get("role") == "main" and row.get("split") == "development"]
+    return active
+
+
+def _feature_scope_groups(rows: list[dict], cfg: dict) -> dict[str, list[str]]:
+    scoped = _feature_scope_rows(rows, cfg)
+    if cfg.get("profile") == "main_pending":
+        groups: dict[str, list[str]] = {}
+        for row in scoped:
+            groups.setdefault(str(row["road_id"]), []).append(str(row["session_id"]))
+        return {road: sorted(sessions) for road, sessions in sorted(groups.items())}
+    return active_groups(scoped, cfg["profile"])
 
 
 def cmd_validate(config_path: str, repo_root: str | None = None, manifest_override: str | None = None) -> dict:
@@ -304,8 +324,9 @@ def _available_features_root(run_dir: Path, cfg: dict, root: Path, rows: list[di
 
 
 def _verify_feature_tree(features_root: Path, cfg: dict, rows: list[dict], index: dict) -> None:
-    expected_sessions = [r["session_id"] for r in rows if r.get("role", "").lower() != "excluded"]
-    expected_groups = active_groups(rows, cfg["profile"])
+    scoped_rows = _feature_scope_rows(rows, cfg)
+    expected_sessions = [r["session_id"] for r in scoped_rows]
+    expected_groups = _feature_scope_groups(rows, cfg)
     if sorted(index.get("sessions", [])) != sorted(expected_sessions):
         raise SafetyBlock("feature_index_session_set_mismatch")
     if index.get("groups") != expected_groups:
@@ -428,7 +449,8 @@ def _prepare_feature_cache(cfg: dict, rows: list[dict], groups: dict, root: Path
                            manifest_hash: str) -> dict:
     data_root = _resolve(root, cfg["paths"]["data_root"])
     features_root = run_dir / "features"
-    sessions = [r for r in rows if r.get("role", "").lower() != "excluded"]
+    sessions = _feature_scope_rows(rows, cfg)
+    groups = _feature_scope_groups(rows, cfg)
     complete, failed = [], []
     for row in sessions:
         sid_dir = features_root / row["session_id"]
@@ -476,11 +498,18 @@ def cmd_execute(config_path: str, *, mode: str, execute: bool = False, confirm_t
                 group_id: str | None = None, all_remaining: bool = False,
                 repo_root: str | None = None, manifest_override: str | None = None) -> dict:
     cfg, cp, root = _load(config_path, repo_root)
+    if cfg.get("profile") == "e2_pretest":
+        raise SafetyBlock("e2_pretest_profile_is_preflight_only")
     # Authorization is checked before manifest, data paths, hashes, or array headers are touched.
     assert_execution_authorized(cfg, mode=mode, execute=execute, confirm_training=confirm_training,
-                                allow_modes={"prepare-features", "one-fold", "resume", "aggregate"})
-    if cfg.get("profile") == "main_pending":
-        raise SafetyBlock("main_five_fold_executor_not_integrated; planning_only")
+                                allow_modes={"prepare-features", "one-fold", "resume", "aggregate", "main-experiment"})
+    if mode == "main-experiment" and cfg.get("profile") != "main_pending":
+        raise SafetyBlock("main_experiment_requires_main_pending_profile")
+    if mode == "main-experiment" and not (cfg["evaluation"].get("selection_rule_approved") and
+                                            cfg["evaluation"].get("candidate_tiebreak_approved")):
+        raise SafetyBlock("main_selection_rule_or_tiebreak_not_approved")
+    if cfg.get("profile") == "main_pending" and mode not in {"prepare-features", "main-experiment"}:
+        raise SafetyBlock("main_profile_requires_main_experiment_mode")
     if mode == "one-fold" and (not group_id or all_remaining):
         raise SafetyBlock("one-fold_requires_exactly_one_explicit_group_id")
     if mode == "resume" and bool(group_id) == bool(all_remaining):
@@ -508,7 +537,7 @@ def cmd_execute(config_path: str, *, mode: str, execute: bool = False, confirm_t
         raise SafetyBlock(f"unknown_group_id:{group_id}")
     data_root = _resolve(root, cfg["paths"]["data_root"])
     if mode == "prepare-features":
-        preflight = preflight_inputs(rows, data_root)
+        preflight = preflight_inputs(_rows_for_preflight(rows, cfg["profile"]), data_root)
         if not preflight["ok"]:
             raise SafetyBlock("input_preflight_failed:" + ";".join(preflight["missing_or_invalid"][:30]))
     run_dir = _run_dir(cfg, root)
@@ -520,6 +549,66 @@ def cmd_execute(config_path: str, *, mode: str, execute: bool = False, confirm_t
     meta = _validate_run_identity(run_dir, cfg, rows)
     manifest_hash = manifest_fingerprint(rows)
     permit = _issue_permit(mode, cfg["profile"], cfg["run_id"])
+    if mode == "main-experiment":
+        dev_preflight = preflight_inputs(_rows_for_preflight(rows, "main_pending"), data_root)
+        if not dev_preflight["ok"]:
+            raise SafetyBlock("main_development_preflight_failed:" + ";".join(dev_preflight["missing_or_invalid"][:30]))
+        feature_root = _available_features_root(run_dir, cfg, root, rows)
+
+        def cached_scene(row, candidate):
+            sid = row["session_id"]
+            meta = load_json(feature_root / sid / "meta.json")
+            status = meta.get("candidate_status", {}).get(candidate_name(candidate), {})
+            if status.get("status") == "failed" and status.get("failure_scope") == "candidate_specific":
+                raise CandidateSpecificFailure(f"{sid}:{candidate_name(candidate)}:{status.get('reason')}")
+            if status.get("status") != "ok":
+                raise SafetyBlock(f"main_candidate_status_unresolved:{sid}:{candidate_name(candidate)}")
+            return load_group_data(feature_root, [sid], candidate)
+
+        test_root = run_dir / "final_test_features"
+        test_open_recorded = False
+        def final_test_scene(row, candidate):
+            nonlocal test_open_recorded
+            if not test_open_recorded:
+                run_meta_path = run_dir / "run_meta.json"
+                run_meta = load_json(run_meta_path)
+                run_meta["final_test_opened"] = True
+                atomic_write_json(run_meta_path, run_meta)
+                test_open_recorded = True
+            sid_dir = test_root / row["session_id"]
+            if not (sid_dir / "meta.json").is_file():
+                if sid_dir.exists() and any(sid_dir.iterdir()):
+                    raise SafetyBlock(f"partial_final_test_feature_cache:{row['session_id']}")
+                prepare_session_features(row, data_root=data_root, session_out=sid_dir, cfg=cfg,
+                                         manifest_hash=manifest_hash,
+                                         config_hash=_execution_fingerprint(cfg), code_hash=_code_fingerprint())
+            meta = load_json(sid_dir / "meta.json")
+            status = meta.get("candidate_status", {}).get(candidate_name(candidate), {})
+            if status.get("status") != "ok":
+                raise SafetyBlock(f"final_test_candidate_unavailable:{row['session_id']}:{status.get('reason')}")
+            return load_group_data(test_root, [row["session_id"]], candidate)
+
+        run_meta_path = run_dir / "run_meta.json"
+        run_meta = load_json(run_meta_path)
+        run_meta.update({"state": "main_running", "training_executed": True,
+                         "inference_executed": False, "final_test_opened": False})
+        atomic_write_json(run_meta_path, run_meta)
+        result = run_main_five_fold_experiment(rows=rows, config=cfg, feature_loader=cached_scene,
+                                               test_feature_loader=final_test_scene,
+                                               output_dir=run_dir / "main_experiment",
+                                               deps=production_dependencies(profile="main_pending"),
+                                               permit=permit)
+        run_meta_path = run_dir / "run_meta.json"
+        run_meta = load_json(run_meta_path)
+        run_meta.update({"state": "main_complete" if not result["test_failures"] else "main_test_incomplete",
+                         "training_executed": True, "inference_executed": True,
+                         "main_results": "main_experiment/main_results.json",
+                         "test_failure_count": len(result["test_failures"])})
+        atomic_write_json(run_meta_path, run_meta)
+        return {"ok": True, "mode": mode, "run_dir": str(run_dir),
+                "result_path": str(run_dir / "main_experiment" / "main_results.json"),
+                "model_bundle": str(run_dir / "main_experiment" / "model_bundle.json"),
+                "development_records": result["development_rows"], "test_records": result["test_rows"]}
     if mode == "prepare-features":
         result = _prepare_feature_cache(cfg, rows, groups, root, run_dir, manifest_hash)
         return {"ok": result["state"] == "complete", "mode": mode, "run_dir": str(run_dir),
