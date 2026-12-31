@@ -66,19 +66,41 @@ def ensure_unused_output(path: str) -> None:
 def identity_exists(data_root: str, identity: dict) -> bool:
     if not os.path.isdir(data_root):
         return False
+    failed_attempts = 0
     for folder, _, files in os.walk(data_root):
         if "meta.json" not in files:
             continue
         try:
             with open(os.path.join(folder, "meta.json"), encoding="utf-8") as stream:
-                saved = json.load(stream).get("identity", {})
+                meta = json.load(stream)
+            saved = meta.get("identity", {})
         except (OSError, json.JSONDecodeError):
             continue
-        if (saved.get("session_id") == identity["session_id"] or
-                saved.get("scene_id") == identity["scene_id"] or
-                identity.get("hole_id") and saved.get("hole_id") == identity["hole_id"]):
+        if saved.get("session_id") == identity["session_id"]:
             return True
-    return False
+
+        same_scene = saved.get("scene_id") == identity["scene_id"]
+        same_hole = bool(identity.get("hole_id")) and saved.get("hole_id") == identity["hole_id"]
+        if same_hole and not same_scene:
+            return True
+        if not same_scene:
+            continue
+        if (saved.get("hole_id", "") != identity.get("hole_id", "") or
+                saved.get("scene_type") != identity.get("scene_type")):
+            return True
+
+        status = str(meta.get("status", "captured")).strip().casefold()
+        retryable_failure = (
+            status in {"failed", "interrupted", "capture_failed", "capture_interrupted"}
+            or status.startswith("error rekaman terputus:")
+            or status.startswith("error:")
+        )
+        if not retryable_failure:
+            return True
+        failed_attempts += 1
+
+    # A04 permits exactly one retry after a technical acquisition failure.
+    return failed_attempts >= 2
 
 
 def interrupted_record_status(got: int, wanted: int) -> str:
@@ -213,7 +235,7 @@ def save_capture(out: str, frames: list[np.ndarray], rgb, K: np.ndarray, cfg: di
         commit = ""
     meta = dict(device="OAK-D Lite", frames=len(frames), fps=cfg["fps"],
                 distance_m=distance, note=note, config=DEFAULT_CONFIG,
-                socket=str(RGB), size=cfg["rgb_size"],
+                socket="CAM_A", size=cfg["rgb_size"],
                 fx=float(K[0][0]), fy=float(K[1][1]),
                 cx=float(K[0][2]), cy=float(K[1][2]),
                 valid_ratio=float(np.isfinite(med).mean()),
@@ -472,7 +494,7 @@ class Main(QtWidgets.QMainWindow):
         self.dist_spin.setValue(0.70)
         self.note_edit = QtWidgets.QLineEdit()
         self.delay_chk = QtWidgets.QCheckBox("Tunda 3 detik sebelum rekam")
-        self.delay_chk.setChecked(True)
+        self.delay_chk.setChecked(False)
         self.btn_rec = QtWidgets.QPushButton("Rekam")
         self.btn_rec.clicked.connect(self.start_record)
         self.btn_snap = QtWidgets.QPushButton("Snapshot")
@@ -718,11 +740,15 @@ class Main(QtWidgets.QMainWindow):
         self._begin_record()
 
     def _begin_record(self):
+        if not self.worker.isRunning():
+            self.btn_rec.setEnabled(True)
+            self.statusBar().showMessage("Worker kamera berhenti. Tutup lalu buka ulang aplikasi.")
+            return
         out = self.out_edit.text().strip()
         n = self.frames_spin.value()
         dist = self.dist_spin.value() or None
         note = self.note_edit.text().strip()
-        self.statusBar().showMessage("Merekam...")
+        self.statusBar().showMessage(f"Merekam {n} bingkai...")
         self.worker.request_record(out, n, dist, note, self._record_identity())
 
     @QtCore.Slot(object, object, object)
@@ -821,11 +847,6 @@ class Main(QtWidgets.QMainWindow):
                 self.segment_panels["RGB"].size(), QtCore.Qt.KeepAspectRatio,
                 QtCore.Qt.SmoothTransformation))
             self.segment_panels["RGB"].setText("")
-        med = np.load(os.path.join(folder, "depth_median.npy"))
-        K = np.load(os.path.join(folder, "K.npy"))
-        points = pointcloud_from_depth(med, float(K[0, 0]), float(K[1, 1]),
-                                       float(K[0, 2]), float(K[1, 2]))
-        self._show_cloud(points, max_pts=80000)
         self.out_edit.setText(self._suggest_name())
         lines = [f"Tersimpan: {folder}", "",
                  f"valid_ratio   {meta['valid_ratio']:.3f}",
