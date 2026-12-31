@@ -793,11 +793,6 @@ def run_main_five_fold_experiment(*, rows: list[dict], config: dict,
             metric.update({"scene_id": row["scene_id"], "hole_id": row.get("hole_id"),
                            "method": method, "condition_id": condition_id,
                            "postprocess": postprocess, "threshold": condition["threshold"]})
-            if row["scene_type"] == "positive":
-                pred_values = h_mm[pred & veval]
-                gt_values = h_mm[gt & veval]
-                metric["depth_max_mm"] = {"pred": float(np.max(pred_values)) if pred_values.size else None,
-                    "acuan": float(np.max(gt_values)) if gt_values.size else None}
             condition_metrics[condition_id].append(metric)
             predictions_npz[f"pred_{index:02d}"] = pred.astype(np.uint8)
         atomic_npz(test_predictions_dir / f"{row['session_id']}.npz", **predictions_npz)

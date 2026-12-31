@@ -133,16 +133,20 @@ class SafePipelineTests(unittest.TestCase):
 
     def test_v28_d6_prefixes_have_exclusive_losses_and_no_sigma_exclusion(self):
         frames = np.array([[[1000, 0], [2000, 1000]]] * 5, dtype=np.uint16)
-        labels = np.array([[1, 1], [0, 0]], dtype=bool)
-        active = np.array([[1, 1], [0, 1]], dtype=bool)
+        labels = np.array([[1, 1], [1, 0]], dtype=bool)
+        active = np.ones_like(labels)
         geom = np.ones((2, 2), dtype=bool)
         out = audit_d6_prefixes(frames, labels, unit="mm", active_mask=active,
-                                depth_min_m=.5, depth_max_m=1.5, geometry_masks=[geom], prefixes=(5, 10))
+                                vdepth_params={"margin_l":0,"margin_r":0,"margin_t":0,"margin_b":0,
+                                               "zmed_box_xyxy":[0,0,0,0],"min_depth_m":.05,"max_depth_m":3.,
+                                               "band_near_m":.2,"band_far_m":.15},
+                                geometry_masks=[geom], prefixes=(5, 10))
         self.assertEqual([r["frames"] for r in out], [5])
         row = out[0]
         self.assertEqual(row["n_positive_veval"] + sum(row["losses"].values()), row["n_positive_initial"])
         self.assertEqual(row["losses"]["outside_active_area"], 0)
         self.assertEqual(row["losses"]["invalid_depth"], 1)
+        self.assertEqual(row["losses"]["outside_depth_range"], 1)
         self.assertIn("positive", row["sigma_z_by_class_mm"])
 
     def test_v28_d6_uses_prefix_specific_geometry_and_reports_temporal_visuals(self):
@@ -152,7 +156,9 @@ class SafePipelineTests(unittest.TestCase):
         active = np.ones_like(labels)
         g5 = np.ones_like(labels); g10 = np.ones_like(labels); g10[2, 2] = False
         out = audit_d6_prefixes(frames, labels, unit="mm", active_mask=active,
-                                depth_min_m=.5, depth_max_m=1.5,
+                                vdepth_params={"margin_l":0,"margin_r":0,"margin_t":0,"margin_b":0,
+                                               "zmed_box_xyxy":[0,7,0,7],"min_depth_m":.05,"max_depth_m":3.,
+                                               "band_near_m":.2,"band_far_m":.15},
                                 geometry_masks_by_prefix={5: [g5], 10: [g10]},
                                 prefixes=(5, 10), edge_width_px=1, include_visual_maps=True)
         self.assertEqual([row["n_positive_veval"] for row in out], [16, 15])

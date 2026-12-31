@@ -1,0 +1,122 @@
+2026-12-31T14:33:37+08:00 START B02-D6-E2-v28-20261231-141353-c48ac3; commit=748818e; output=C:\Users\acerr\Documents\skripsi-pothole\research-context\audits\B02-D6-E2-v28-20261231-141353-c48ac3
+2026-12-31T14:34:08+08:00 START B02-D6-E2-v28-20261231-141353-c48ac3; commit=748818e; output=C:\Users\acerr\Documents\skripsi-pothole\research-context\audits\B02-D6-E2-v28-20261231-141353-c48ac3
+2026-12-31T14:34:18+08:00 INVENTORY done: {'pilot': 11, 'e2': 22}; 10.8s
+2026-12-31T14:34:18+08:00 B02+D6 start: 11 pilot sessions; 18 geometry configurations per prefix
+2026-12-31T14:35:35+08:00 D6 L01 T=5: plane candidates 6/6; windows 3/3; common Veval=597446
+2026-12-31T14:36:23+08:00 D6 L01 T=10: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:40:36+08:00 START B02-D6-E2-v28-20261231-141353-c48ac3; commit=748818e; output=C:\Users\acerr\Documents\skripsi-pothole\research-context\audits\B02-D6-E2-v28-20261231-141353-c48ac3
+2026-12-31T14:40:40+08:00 RANSAC batch parity: exact for thresholds 3, 5, 7 mm on synthetic fixture
+2026-12-31T14:40:50+08:00 INVENTORY done: {'pilot': 11, 'e2': 22}; 9.8s
+2026-12-31T14:40:50+08:00 B02+D6 start: 11 pilot sessions; 18 geometry configurations per prefix
+2026-12-31T14:41:44+08:00 D6 L01 T=5: plane candidates 6/6; windows 3/3; common Veval=597446
+2026-12-31T14:42:12+08:00 D6 L01 T=10: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:42:39+08:00 D6 L01 T=15: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:43:07+08:00 D6 L01 T=20: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:45:08+08:00 START B02-D6-E2-v28-20261231-141353-c48ac3; commit=748818e; output=C:\Users\acerr\Documents\skripsi-pothole\research-context\audits\B02-D6-E2-v28-20261231-141353-c48ac3
+2026-12-31T14:45:13+08:00 RANSAC batch parity: exact for thresholds 3, 5, 7 mm on synthetic fixture
+2026-12-31T14:45:22+08:00 INVENTORY done: {'pilot': 11, 'e2': 22}; 9.1s
+2026-12-31T14:45:22+08:00 B02+D6 start: 11 pilot sessions; 18 geometry configurations per prefix
+2026-12-31T14:46:13+08:00 D6 L01 T=5: plane candidates 6/6; windows 3/3; common Veval=597446
+2026-12-31T14:46:36+08:00 D6 L01 T=10: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:46:59+08:00 D6 L01 T=15: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:47:22+08:00 D6 L01 T=20: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:48:47+08:00 START B02-D6-E2-v28-20261231-141353-c48ac3; commit=748818e; output=C:\Users\acerr\Documents\skripsi-pothole\research-context\audits\B02-D6-E2-v28-20261231-141353-c48ac3
+2026-12-31T14:48:52+08:00 Optimized RANSAC and geometry-support parity: exact on synthetic fixtures
+2026-12-31T14:49:03+08:00 INVENTORY done: {'pilot': 11, 'e2': 22}; 10.6s
+2026-12-31T14:49:03+08:00 B02+D6 start: 11 pilot sessions; 18 geometry configurations per prefix
+2026-12-31T14:49:45+08:00 D6 L01 T=5: plane candidates 6/6; windows 3/3; common Veval=597446
+2026-12-31T14:50:04+08:00 D6 L01 T=10: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:50:24+08:00 D6 L01 T=15: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:50:43+08:00 D6 L01 T=20: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:51:00+08:00 D6 L01 T=27: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:51:18+08:00 D6 L01 T=30: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:51:19+08:00 SESSION 1/11 L01 complete; checkpoints written
+2026-12-31T14:51:59+08:00 D6 L02 T=5: plane candidates 6/6; windows 3/3; common Veval=597460
+2026-12-31T14:52:21+08:00 D6 L02 T=10: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:52:39+08:00 D6 L02 T=15: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:52:57+08:00 D6 L02 T=20: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:53:17+08:00 D6 L02 T=27: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:53:35+08:00 D6 L02 T=30: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:53:36+08:00 SESSION 2/11 L02 complete; checkpoints written
+2026-12-31T14:54:10+08:00 D6 L03 T=5: plane candidates 6/6; windows 3/3; common Veval=597476
+2026-12-31T14:54:31+08:00 D6 L03 T=10: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:54:48+08:00 D6 L03 T=15: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:55:08+08:00 D6 L03 T=20: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:55:25+08:00 D6 L03 T=27: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:55:27+08:00 SESSION 3/11 L03 complete; checkpoints written
+2026-12-31T14:56:02+08:00 D6 L04 T=5: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:56:21+08:00 D6 L04 T=10: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:56:41+08:00 D6 L04 T=15: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:57:02+08:00 D6 L04 T=20: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:57:20+08:00 D6 L04 T=27: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:57:22+08:00 SESSION 4/11 L04 complete; checkpoints written
+2026-12-31T14:57:57+08:00 D6 L06 T=5: plane candidates 6/6; windows 3/3; common Veval=597316
+2026-12-31T14:58:19+08:00 D6 L06 T=10: plane candidates 6/6; windows 3/3; common Veval=597429
+2026-12-31T14:58:38+08:00 D6 L06 T=15: plane candidates 6/6; windows 3/3; common Veval=597472
+2026-12-31T14:58:56+08:00 D6 L06 T=20: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:59:15+08:00 D6 L06 T=27: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T14:59:16+08:00 SESSION 5/11 L06 complete; checkpoints written
+2026-12-31T14:59:51+08:00 D6 L08 T=5: plane candidates 6/6; windows 3/3; common Veval=597476
+2026-12-31T15:00:10+08:00 D6 L08 T=10: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:00:30+08:00 D6 L08 T=15: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:00:48+08:00 D6 L08 T=20: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:01:07+08:00 D6 L08 T=27: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:01:08+08:00 SESSION 6/11 L08 complete; checkpoints written
+2026-12-31T15:01:44+08:00 D6 L09 T=5: plane candidates 6/6; windows 3/3; common Veval=597476
+2026-12-31T15:02:04+08:00 D6 L09 T=10: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:02:25+08:00 D6 L09 T=15: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:02:45+08:00 D6 L09 T=20: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:03:06+08:00 D6 L09 T=27: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:03:08+08:00 SESSION 7/11 L09 complete; checkpoints written
+2026-12-31T15:03:43+08:00 D6 L10 T=5: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:04:03+08:00 D6 L10 T=10: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:04:18+08:00 D6 L10 T=15: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:04:35+08:00 D6 L10 T=20: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:05:14+08:00 D6 L10 T=27: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:05:23+08:00 SESSION 8/11 L10 complete; checkpoints written
+2026-12-31T15:06:38+08:00 D6 L12 T=5: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:06:58+08:00 D6 L12 T=10: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:07:25+08:00 D6 L12 T=15: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:07:46+08:00 D6 L12 T=20: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:08:07+08:00 D6 L12 T=27: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:08:10+08:00 SESSION 9/11 L12 complete; checkpoints written
+2026-12-31T15:08:46+08:00 D6 L13 T=5: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:09:06+08:00 D6 L13 T=10: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:09:20+08:00 D6 L13 T=15: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:09:35+08:00 D6 L13 T=20: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:09:51+08:00 D6 L13 T=27: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:09:53+08:00 SESSION 10/11 L13 complete; checkpoints written
+2026-12-31T15:10:17+08:00 D6 L14 T=5: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:10:31+08:00 D6 L14 T=10: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:10:44+08:00 D6 L14 T=15: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:11:01+08:00 D6 L14 T=20: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:11:15+08:00 D6 L14 T=27: plane candidates 6/6; windows 3/3; common Veval=597480
+2026-12-31T15:11:16+08:00 SESSION 11/11 L14 complete; checkpoints written
+2026-12-31T15:15:13+08:00 START B02-D6-E2-v28-20261231-141353-c48ac3; commit=748818e; output=C:\Users\acerr\Documents\skripsi-pothole\research-context\audits\B02-D6-E2-v28-20261231-141353-c48ac3
+2026-12-31T15:15:17+08:00 Optimized RANSAC and geometry-support parity: exact on synthetic fixtures
+2026-12-31T15:15:27+08:00 INVENTORY done: {'pilot': 11, 'e2': 22}; 10.0s
+2026-12-31T15:15:27+08:00 B02+D6 start: 11 pilot sessions; 18 geometry configurations per prefix
+2026-12-31T15:16:02+08:00 START B02-D6-E2-v28-20261231-141353-c48ac3; commit=748818e; output=C:\Users\acerr\Documents\skripsi-pothole\research-context\audits\B02-D6-E2-v28-20261231-141353-c48ac3
+2026-12-31T15:16:05+08:00 Optimized RANSAC and geometry-support parity: exact on synthetic fixtures
+2026-12-31T15:16:12+08:00 INVENTORY done: {'pilot': 11, 'e2': 22}; 6.7s
+2026-12-31T15:16:12+08:00 B02+D6 start: 11 pilot sessions; 18 geometry configurations per prefix
+2026-12-31T15:18:19+08:00 E2 checkpoint 4/22 datar_0p70m_023304
+2026-12-31T15:18:46+08:00 E2 checkpoint 8/22 datar_0p70m_141057
+2026-12-31T15:19:20+08:00 E2 checkpoint 12/22 datar_0p70m_143636
+2026-12-31T15:20:02+08:00 E2 checkpoint 16/22 datar_0p70m_165557
+2026-12-31T15:21:12+08:00 E2 checkpoint 20/22 datar_0p90m_143832
+2026-12-31T15:24:03+08:00 START B02-D6-E2-v28-20261231-141353-c48ac3; commit=748818e; output=C:\Users\acerr\Documents\skripsi-pothole\research-context\audits\B02-D6-E2-v28-20261231-141353-c48ac3
+2026-12-31T15:24:10+08:00 Optimized RANSAC and geometry-support parity: exact on synthetic fixtures
+2026-12-31T15:24:19+08:00 INVENTORY done: {'pilot': 11, 'e2': 22}; 8.3s
+2026-12-31T15:24:19+08:00 B02+D6 start: 11 pilot sessions; 18 geometry configurations per prefix
+2026-12-31T15:25:20+08:00 DONE {'pilot_rows': 11, 'b02_rows': 57, 'b02_pairs': 103, 'd6_candidate_and_common_rows': 1083, 'd6_sigma_rows': 18981, 'e2_rows': 22, 'e2_plane_rows': 19, 'd6_failures': 0}; seconds={'inventory_and_hashes': 8.288566899995203, 'b02_d6': 2218.0, 'r43_reconciliation': 49.39653509999334, 'e2': 0.05879730000742711, 'visualizations': 2.356692099987413, 'total_until_report': 77.7950731000019}
+2026-12-31T15:36:15+08:00 START B02-D6-E2-v28-20261231-141353-c48ac3; commit=748818e; output=C:\Users\acerr\Documents\skripsi-pothole\research-context\audits\B02-D6-E2-v28-20261231-141353-c48ac3
+2026-12-31T15:36:20+08:00 Optimized RANSAC and geometry-support parity: exact on synthetic fixtures
+2026-12-31T15:36:30+08:00 INVENTORY done: {'pilot': 11, 'e2': 22}; 10.0s
+2026-12-31T15:36:30+08:00 B02+D6 start: 11 pilot sessions; 18 geometry configurations per prefix
+2026-12-31T15:37:29+08:00 DONE {'pilot_rows': 11, 'b02_rows': 57, 'b02_pairs': 103, 'd6_candidate_and_common_rows': 1083, 'd6_sigma_rows': 18981, 'e2_rows': 22, 'e2_plane_rows': 19, 'd6_failures': 0}; seconds={'b02_d6': 1333.0, 'e2': None, 'inventory_and_hashes': 9.991562999988673, 'r43_reconciliation': 45.81656320000184, 'total_until_report': None, 'visualizations': 3.002264599999762, 'finalization_process': 74.00749450000876}
+2026-12-31T15:43:55+08:00 START B02-D6-E2-v28-20261231-141353-c48ac3; commit=748818e; output=C:\Users\acerr\Documents\skripsi-pothole\research-context\audits\B02-D6-E2-v28-20261231-141353-c48ac3
+2026-12-31T15:44:00+08:00 Optimized RANSAC and geometry-support parity: exact on synthetic fixtures
+2026-12-31T15:44:09+08:00 INVENTORY done: {'pilot': 11, 'e2': 22}; 8.7s
+2026-12-31T15:44:09+08:00 B02+D6 start: 11 pilot sessions; 18 geometry configurations per prefix
+2026-12-31T15:45:18+08:00 DONE {'pilot_rows': 11, 'b02_rows': 57, 'b02_pairs': 103, 'd6_candidate_and_common_rows': 1083, 'd6_sigma_rows': 18981, 'e2_rows': 22, 'e2_plane_rows': 19, 'd6_failures': 0}; seconds={'b02_d6': 1333.0, 'e2': None, 'finalization_process': 84.17996319998929, 'inventory_and_hashes': 8.702901399999973, 'r43_reconciliation': 52.532844199988176, 'total_until_report': None, 'visualizations': 4.647947099991143}

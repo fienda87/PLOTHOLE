@@ -1,0 +1,233 @@
+{
+  "changed_input_paths": [],
+  "command": "python -B research-context/audits/B02-D6-E2-v28-20261231-141353-c48ac3/audit_b02_d6_e2.py --resume-finalization",
+  "completed_local": "2026-12-31T15:45:18+08:00",
+  "configuration": {
+    "b2_xyxy_inclusive": [
+      400,
+      880,
+      210,
+      510
+    ],
+    "drift_roi_xyxy_inclusive": [
+      320,
+      959,
+      180,
+      539
+    ],
+    "prefixes": [
+      5,
+      10,
+      15,
+      20,
+      27,
+      30
+    ],
+    "ransac_inlier_mm": [
+      3,
+      5,
+      7
+    ],
+    "ransac_iters": 2000,
+    "refit_passes": 2,
+    "refit_residual_mm": 5.0,
+    "seed": 0,
+    "sigma_support": "max(3, ceil(T/2)); ddof=0",
+    "sor_k": 20,
+    "sor_std_mul": 2.0,
+    "vdepth": {
+      "band_far_m": 0.15,
+      "band_near_m": 0.2,
+      "margin_b": 0,
+      "margin_l": 250,
+      "margin_r": 200,
+      "margin_t": 0,
+      "max_depth_m": 3.0,
+      "min_depth_m": 0.05,
+      "zmed_box_xyxy": [
+        250,
+        1079,
+        120,
+        600
+      ]
+    },
+    "voxel_mm": [
+      2,
+      5
+    ],
+    "windows_px": [
+      21,
+      31,
+      41
+    ]
+  },
+  "counts": {
+    "b02_pairs": 103,
+    "b02_rows": 57,
+    "d6_candidate_and_common_rows": 1083,
+    "d6_failures": 0,
+    "d6_sigma_rows": 18981,
+    "e2_plane_rows": 19,
+    "e2_rows": 22,
+    "pilot_rows": 11
+  },
+  "cwd": "C:\\Users\\acerr\\Documents\\skripsi-pothole",
+  "dependencies": {
+    "Pillow": "12.2.0",
+    "matplotlib": "3.10.7",
+    "numpy": "2.2.6",
+    "scipy": "1.15.3"
+  },
+  "finished_local": "2026-12-31T15:45:18+08:00",
+  "geometry_support_parity": {
+    "all_exact": true,
+    "comparisons": [
+      {
+        "exact_parity": true,
+        "n_exact": 44581,
+        "n_support": 44581,
+        "window_px": 21
+      },
+      {
+        "exact_parity": true,
+        "n_exact": 44705,
+        "n_support": 44705,
+        "window_px": 31
+      },
+      {
+        "exact_parity": true,
+        "n_exact": 44705,
+        "n_support": 44705,
+        "window_px": 41
+      }
+    ],
+    "fixture": "synthetic_tilted_plane_with_hole_and_missing_depth"
+  },
+  "git_commit": "748818e",
+  "input_hashes_unchanged": true,
+  "inventory_counts": {
+    "e2": 22,
+    "pilot": 11
+  },
+  "local_changes_relevant": [
+    " M kaggle-aplus-pilot/aplus_v2/features.py",
+    " M kaggle-aplus-pilot/aplus_v2/pipeline.py",
+    " M kaggle-aplus-pilot/aplus_v2/qc.py"
+  ],
+  "output_files": [
+    "__pycache__/audit_b02_d6_e2.cpython-310.pyc",
+    "audit_b02_d6_e2.py",
+    "b02_pasangan.csv",
+    "b02_per_sesi_T.csv",
+    "b02_ringkasan_per_T.csv",
+    "d6_failures.json",
+    "d6_kehilangan.csv",
+    "d6_plane_candidates.csv",
+    "d6_sigma.csv",
+    "e2_per_frame.csv",
+    "e2_per_rekaman.csv",
+    "e2_plane_candidates.csv",
+    "e2_ringkasan_kelompok.csv",
+    "figures/b02-dukungan-sigma.png",
+    "figures/b02-stabilitas-depth.png",
+    "figures/d6-kehilangan-T27.png",
+    "figures/d6-peta-L01-T27.png",
+    "figures/d6-peta-L02-T27.png",
+    "figures/d6-peta-L03-T27.png",
+    "figures/d6-peta-L04-T27.png",
+    "figures/d6-peta-L06-T27.png",
+    "figures/d6-peta-L08-T27.png",
+    "figures/d6-peta-L09-T27.png",
+    "figures/d6-peta-L10-T27.png",
+    "figures/d6-peta-L12-T27.png",
+    "figures/d6-peta-L13-T27.png",
+    "figures/d6-peta-L14-T27.png",
+    "figures/d6-sigma-session-medians.png",
+    "figures/e2-jarak-dan-stabilitas.png",
+    "figures/e2-rgb-contact-sheet.png",
+    "geometry_support_parity.json",
+    "input_hash_recheck.csv",
+    "inventaris.csv",
+    "laporan-audit.md",
+    "progress.log",
+    "ransac_threshold_batch_parity.json",
+    "rekonsiliasi_bidang_r43.csv",
+    "rekonsiliasi_r43.csv",
+    "run-manifest.json"
+  ],
+  "phase_seconds": {
+    "b02_d6": 1333.0,
+    "e2": null,
+    "finalization_process": 84.17996319998929,
+    "inventory_and_hashes": 8.702901399999973,
+    "r43_reconciliation": 52.532844199988176,
+    "total_until_report": null,
+    "visualizations": 4.647947099991143
+  },
+  "platform": "Windows-10-10.0.26300-SP0",
+  "python": "3.10.6 (tags/v3.10.6:9c7b4bd, Aug  1 2022, 21:53:49) [MSC v.1932 64 bit (AMD64)]",
+  "ransac_threshold_batch_parity": {
+    "all_exact": true,
+    "comparisons": [
+      {
+        "batched_status": "ok",
+        "cached_sor_voxel_exact": true,
+        "cached_sor_voxel_status": "ok",
+        "direct_status": "ok",
+        "exact_parity": true,
+        "threshold_mm": 3
+      },
+      {
+        "batched_status": "ok",
+        "cached_sor_voxel_exact": true,
+        "cached_sor_voxel_status": "ok",
+        "direct_status": "ok",
+        "exact_parity": true,
+        "threshold_mm": 5
+      },
+      {
+        "batched_status": "ok",
+        "cached_sor_voxel_exact": true,
+        "cached_sor_voxel_status": "ok",
+        "direct_status": "ok",
+        "exact_parity": true,
+        "threshold_mm": 7
+      }
+    ],
+    "fixture": "synthetic_tilted_plane_with_hole_and_texture",
+    "ransac_iters": 2000,
+    "seed": 0,
+    "voxel_mm": 5
+  },
+  "report_sha256": "de09798def0f832d21fd1e05630912f88c89d331e155e1cec6b999b3e8f328cd",
+  "resume_after_pilot_local": "2026-12-31T15:43:54+08:00",
+  "resume_finalization": true,
+  "run_id": "B02-D6-E2-v28-20261231-141353-c48ac3",
+  "source_hashes": {
+    "Paket-4-Agen-ITK-v28/Log-Keputusan-Metodologi-Pasca-Audit.md": "8afd612a0e0d3d2c99c89cc551272ad281557222c43808fa35a664ebade80616",
+    "Paket-4-Agen-ITK-v28/alat/inventaris_lokal.py": "5cfbe4851a59b7b925f6bf4ebcdaffb37b76145d7e4f0bdc7900ca8f99e233ff",
+    "Paket-4-Agen-ITK-v28/bukti-pilot/cakupan_dan_imputasi.csv": "463215d6b2b198af3575f5738c08691ef2789c159b256b946738cf17f0c49f15",
+    "Paket-4-Agen-ITK-v28/bukti-pilot/config-reference.json": "e29dc51027d23c473d80947993d3eb7dbfd22a43296f8b6694f0de0755472ca5",
+    "Paket-4-Agen-ITK-v28/bukti-pilot/diagnostik_bidang.csv": "49c19ffcc9d80daf97e350a27b3a77141e67a364d3624fff831a5670ba0f0243",
+    "external/Prompt-Agen-3-Audit-B02-D6-E2-v28.md": "de800756c07345d39dfd88d6fe5787c0981f8ed406c09206a7c343fef2ef3950",
+    "kaggle-aplus-pilot/aplus_v2/features.py": "552cece5dc67b96e828acb77fe316d760d40a7841d62abd6a87082d1d88dff3e",
+    "kaggle-aplus-pilot/aplus_v2/pipeline.py": "a87c5fa358d1902afc0d15f12fefd010b7577498c88e6eee512fc1b36ea066f0",
+    "kaggle-aplus-pilot/aplus_v2/plane.py": "8d547e6664dcb1466b1497daa272ff7628aeeefce7e876d94cb35c87e84355e6",
+    "kaggle-aplus-pilot/aplus_v2/qc.py": "f4b5008bf118a304593900244f39d8c3b9236d02bfab75f77d7b4da52030b71e",
+    "kaggle-aplus-pilot/aplus_v2/templates/manifest_template.csv": "640bbaf278365c2e10edfa8636d14fef06ba45c1bb8ee2df071842c0593079b9",
+    "research-context/audits/B02-D6-E2-v28-20261231-141353-c48ac3/audit_b02_d6_e2.py": "15f2d3c048e9e1e203d8d4086299b83cd6d3477d968bfb01ea7e45c3d053dc4d"
+  },
+  "started_local": "2026-12-31T14:48:46+08:00",
+  "status": "completed",
+  "timing_note": "B02+D6 duration uses last successful start and final session checkpoint. E2 duration was not persisted before a figure-schema error; outputs were complete. Finalization duration is per final process only.",
+  "validation": {
+    "d6_failures": 0,
+    "d6_invariants_pass": 1083,
+    "d6_rows": 1083,
+    "e2_plane_ok": 19,
+    "e2_plane_rows": 19,
+    "e2_rows": 22,
+    "input_hashes": 257,
+    "input_hashes_unchanged": 257
+  }
+}

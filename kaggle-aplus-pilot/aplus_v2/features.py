@@ -182,9 +182,10 @@ def coverage_report(gt: np.ndarray, vdepth: np.ndarray, veval: np.ndarray) -> di
 
 
 def audit_d6_prefixes(frames: np.ndarray, labels: np.ndarray, *, unit: str, active_mask: np.ndarray,
-                      depth_min_m: float, depth_max_m: float,
+                      vdepth_params: dict,
                       geometry_masks: list[np.ndarray] | None = None,
                       geometry_masks_by_prefix: dict[int, list[np.ndarray]] | None = None,
+                      statistics_by_prefix: dict[int, dict] | None = None,
                       prefixes: tuple[int, ...] = (5, 10, 15, 20, 27, 30),
                       edge_width_px: int = 2, include_visual_maps: bool = False) -> list[dict]:
     """Synthetic-testable B02/D6 audit; geometry support can vary by frame prefix."""
@@ -193,12 +194,22 @@ def audit_d6_prefixes(frames: np.ndarray, labels: np.ndarray, *, unit: str, acti
     active_mask = np.asarray(active_mask)
     if frames.ndim != 3 or labels.shape != frames.shape[1:] or active_mask.shape != labels.shape:
         raise ValueError("d6_shape_mismatch")
-    if unit not in {"m", "mm"} or not (0 < depth_min_m < depth_max_m):
-        raise ValueError("d6_unit_or_depth_range_invalid")
+    if unit not in {"m", "mm"}:
+        raise ValueError("d6_unit_invalid")
     if edge_width_px < 1:
         raise ValueError("d6_edge_width_invalid")
+    h, w = labels.shape
+    yy, xx = np.ogrid[:h, :w]
+    expected_active = ((xx >= int(vdepth_params["margin_l"])) &
+                       (xx < w - int(vdepth_params["margin_r"])) &
+                       (yy >= int(vdepth_params["margin_t"])) &
+                       (yy < h - int(vdepth_params["margin_b"])))
+    if not np.array_equal(active_mask.astype(bool), expected_active):
+        raise ValueError("d6_active_mask_mismatch")
     if geometry_masks is None and geometry_masks_by_prefix is None:
-        geometry_masks = []
+        raise ValueError("d6_geometry_masks_required")
+    if geometry_masks is not None and not geometry_masks:
+        raise ValueError("d6_geometry_masks_empty")
     for masks in ([geometry_masks] if geometry_masks is not None else []) + list((geometry_masks_by_prefix or {}).values()):
         if any(np.asarray(mask).shape != labels.shape for mask in masks):
             raise ValueError("d6_geometry_shape_mismatch")
@@ -213,26 +224,35 @@ def audit_d6_prefixes(frames: np.ndarray, labels: np.ndarray, *, unit: str, acti
     for count in prefixes:
         if count > frames.shape[0]:
             continue
-        stats = stack_statistics(frames[:count], unit=unit)
+        if statistics_by_prefix is None:
+            stats = stack_statistics(frames[:count], unit=unit)
+        else:
+            if int(count) not in statistics_by_prefix:
+                raise ValueError(f"d6_statistics_prefix_missing:{count}")
+            stats = statistics_by_prefix[int(count)]
         depth = stats["median_mm"]
         valid = np.isfinite(depth) & (depth > 0)
-        in_range = valid & (depth > depth_min_m * 1000) & (depth < depth_max_m * 1000)
+        vdepth_result = build_vdepth(depth, params=vdepth_params)
+        if vdepth_result["zmed_m"] is None:
+            raise ValueError(f"d6_vdepth_reference_unavailable:{count}")
+        vdepth = vdepth_result["mask"]
         if geometry_masks_by_prefix is not None:
             if int(count) not in geometry_masks_by_prefix:
                 raise ValueError(f"d6_geometry_prefix_missing:{count}")
             prefix_geometry = geometry_masks_by_prefix[int(count)]
         else:
             prefix_geometry = geometry_masks or []
-        geom = (np.logical_and.reduce([np.asarray(m, dtype=bool) for m in prefix_geometry])
-                if prefix_geometry else np.ones_like(active))
+        if not prefix_geometry:
+            raise ValueError(f"d6_geometry_masks_empty:{count}")
+        geom = np.logical_and.reduce([np.asarray(m, dtype=bool) for m in prefix_geometry])
         after_active = initial & active
         after_depth = after_active & valid
-        after_range = after_depth & in_range
-        veval = active & in_range & geom
+        after_range = after_depth & vdepth
+        veval = vdepth & geom
         positive_eval = initial & veval
         losses = {"outside_active_area": int((initial & ~active).sum()),
                   "invalid_depth": int((after_active & ~valid).sum()),
-                  "outside_depth_range": int((after_depth & ~in_range).sum()),
+                  "outside_depth_range": int((after_depth & ~vdepth).sum()),
                   "unsupported_geometry": int((after_range & ~geom).sum())}
         if int(positive_eval.sum()) + sum(losses.values()) != int(initial.sum()):
             raise AssertionError("d6_loss_accounting_mismatch")
@@ -269,6 +289,8 @@ def audit_d6_prefixes(frames: np.ndarray, labels: np.ndarray, *, unit: str, acti
             row["visual_maps"] = {"median_depth_mm": depth.astype(np.float32),
                                   "sigma_z_mm": sig.astype(np.float32),
                                   "active_mask": active.astype(np.uint8),
+                                  "depth_valid": valid.astype(np.uint8),
+                                  "vdepth_mask": vdepth.astype(np.uint8),
                                   "geometry_mask": geom.astype(np.uint8),
                                   "positive_initial": initial.astype(np.uint8),
                                   "positive_after_active": after_active.astype(np.uint8),

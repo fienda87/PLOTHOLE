@@ -1,0 +1,33 @@
+{
+  "all_exact": true,
+  "comparisons": [
+    {
+      "batched_status": "ok",
+      "cached_sor_voxel_exact": true,
+      "cached_sor_voxel_status": "ok",
+      "direct_status": "ok",
+      "exact_parity": true,
+      "threshold_mm": 3
+    },
+    {
+      "batched_status": "ok",
+      "cached_sor_voxel_exact": true,
+      "cached_sor_voxel_status": "ok",
+      "direct_status": "ok",
+      "exact_parity": true,
+      "threshold_mm": 5
+    },
+    {
+      "batched_status": "ok",
+      "cached_sor_voxel_exact": true,
+      "cached_sor_voxel_status": "ok",
+      "direct_status": "ok",
+      "exact_parity": true,
+      "threshold_mm": 7
+    }
+  ],
+  "fixture": "synthetic_tilted_plane_with_hole_and_texture",
+  "ransac_iters": 2000,
+  "seed": 0,
+  "voxel_mm": 5
+}

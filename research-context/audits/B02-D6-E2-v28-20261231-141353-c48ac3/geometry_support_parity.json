@@ -1,0 +1,24 @@
+{
+  "all_exact": true,
+  "comparisons": [
+    {
+      "exact_parity": true,
+      "n_exact": 44581,
+      "n_support": 44581,
+      "window_px": 21
+    },
+    {
+      "exact_parity": true,
+      "n_exact": 44705,
+      "n_support": 44705,
+      "window_px": 31
+    },
+    {
+      "exact_parity": true,
+      "n_exact": 44705,
+      "n_support": 44705,
+      "window_px": 41
+    }
+  ],
+  "fixture": "synthetic_tilted_plane_with_hole_and_missing_depth"
+}
