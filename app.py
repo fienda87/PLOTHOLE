@@ -457,6 +457,8 @@ class Main(QtWidgets.QMainWindow):
         self.out_edit = QtWidgets.QLineEdit(self._suggest_name())
         self.identity_fields = {key: QtWidgets.QLineEdit() for key in
                                 ("road_id", "scene_id", "session_id", "hole_id")}
+        self.identity_fields["scene_id"].setPlaceholderText("ID baru untuk tiap adegan")
+        self.identity_fields["session_id"].setPlaceholderText("ID unik untuk rekaman ini")
         self.identity_fields["hole_id"].setPlaceholderText("Khusus adegan positif")
         self.physical_depth_edit = QtWidgets.QLineEdit()
         self.physical_depth_edit.setPlaceholderText("Kedalaman calon positif dalam mm")
@@ -853,10 +855,18 @@ class Main(QtWidgets.QMainWindow):
     @QtCore.Slot(str, object, object)
     def on_recorded(self, folder, meta, rows):
         self.btn_rec.setEnabled(True)
-        self._record_message(f"Rekaman tersimpan di {folder}.")
+        self._record_message(
+            f"Rekaman tersimpan di {folder}. Untuk rekaman berikutnya, isi scene_id dan session_id baru.")
         self.btn_annotate.setEnabled(True)
         self._last_saved = os.path.abspath(folder)
         self._last_identity = dict(meta.get("identity", {}))
+        self.identity_fields["scene_id"].clear()
+        self.identity_fields["session_id"].clear()
+        self.identity_fields["hole_id"].clear()
+        self.surface_category.setCurrentIndex(0)
+        self.negative_confirmed.setChecked(False)
+        self.identity_verified.setChecked(False)
+        self.physical_depth_edit.clear()
         self._segment_cache = None
         for name, panel in self.segment_panels.items():
             panel.setText(f"{name}\nHasil sesi sebelumnya dibersihkan")
