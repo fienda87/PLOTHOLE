@@ -516,6 +516,10 @@ class Main(QtWidgets.QMainWindow):
         actions.addWidget(self.btn_annotate)
         actions.addWidget(self.btn_manifest)
         control_column.addLayout(actions)
+        self.feedback_label = QtWidgets.QLabel("Isi identitas adegan untuk mengaktifkan rekaman.")
+        self.feedback_label.setWordWrap(True)
+        self.feedback_label.setStyleSheet("padding:8px;background:#303a40;color:#fff")
+        control_column.addWidget(self.feedback_label)
         utilities = QtWidgets.QHBoxLayout()
         utilities.addWidget(self.btn_snap)
         utilities.addWidget(self.btn_open)
@@ -737,9 +741,9 @@ class Main(QtWidgets.QMainWindow):
             self._begin_record()
 
     def _record_message(self, message, error=False):
-        self.ready_label.setText(message)
+        self.feedback_label.setText(message)
         color = "#512d2d" if error else "#303a40"
-        self.ready_label.setStyleSheet(f"padding:8px;background:{color};color:#fff")
+        self.feedback_label.setStyleSheet(f"padding:8px;background:{color};color:#fff")
         self.statusBar().showMessage(message)
 
     def _tick_countdown(self):
@@ -814,9 +818,12 @@ class Main(QtWidgets.QMainWindow):
 
     @QtCore.Slot(str)
     def on_worker_status(self, message):
-        self._record_message(message, error=message.startswith("ERROR"))
+        self.statusBar().showMessage(message)
         if message.startswith("ERROR"):
+            self._record_message(message, error=True)
             self.btn_rec.setEnabled(True)
+        elif message.startswith("Menyimpan") or message == "Rekam selesai":
+            self._record_message(message)
 
     def _plane_tilt(self, pts, zmed):
         """Kemiringan sumbu optik vs bidang (deg, 0 = nadir). RANSAC cepat <=3000 titik."""
