@@ -709,32 +709,43 @@ class Main(QtWidgets.QMainWindow):
         identity = self._record_identity()
         error = capture_identity(identity)
         if error:
-            self.statusBar().showMessage(error)
+            self._record_message(error, error=True)
+            for key in ("road_id", "scene_id", "session_id"):
+                if not self.identity_fields[key].text().strip():
+                    self.identity_fields[key].setFocus()
+                    break
             return
         if self._identity_duplicate(identity):
-            self.statusBar().showMessage("session_id atau scene_id sudah dipakai")
+            self._record_message("ID sesi/adegan sudah dipakai. Isi ID baru untuk rekaman ini.", error=True)
             return
         try:
             ensure_unused_output(out)
         except FileExistsError:
-            self.statusBar().showMessage("Folder keluaran sudah berisi berkas")
+            self._record_message("Folder keluaran sudah berisi berkas. Pilih folder baru.", error=True)
             return
         n = self.frames_spin.value()
         if not out:
-            self.statusBar().showMessage("Folder keluar kosong"); return
+            self._record_message("Folder sesi wajib diisi.", error=True)
+            return
         self.prog.setRange(0, n); self.prog.setValue(0)
         self.btn_rec.setEnabled(False)
         if self.delay_chk.isChecked():
             self._countdown = 3
-            self.statusBar().showMessage(f"Mulai rekam dalam {self._countdown} dtk... lepas kamera")
+            self._record_message(f"Siap merekam dalam {self._countdown} detik. Jauhkan tangan dari kamera.")
             self._timer.start(1000)
         else:
             self._begin_record()
 
+    def _record_message(self, message, error=False):
+        self.ready_label.setText(message)
+        color = "#512d2d" if error else "#303a40"
+        self.ready_label.setStyleSheet(f"padding:8px;background:{color};color:#fff")
+        self.statusBar().showMessage(message)
+
     def _tick_countdown(self):
         self._countdown -= 1
         if self._countdown > 0:
-            self.statusBar().showMessage(f"Mulai rekam dalam {self._countdown} dtk... lepas kamera")
+            self._record_message(f"Siap merekam dalam {self._countdown} detik. Jauhkan tangan dari kamera.")
             return
         self._timer.stop()
         self._begin_record()
@@ -742,13 +753,13 @@ class Main(QtWidgets.QMainWindow):
     def _begin_record(self):
         if not self.worker.isRunning():
             self.btn_rec.setEnabled(True)
-            self.statusBar().showMessage("Worker kamera berhenti. Tutup lalu buka ulang aplikasi.")
+            self._record_message("Kamera tidak aktif. Sambungkan kamera lalu buka ulang aplikasi.", error=True)
             return
         out = self.out_edit.text().strip()
         n = self.frames_spin.value()
         dist = self.dist_spin.value() or None
         note = self.note_edit.text().strip()
-        self.statusBar().showMessage(f"Merekam {n} bingkai...")
+        self._record_message(f"Merekam bingkai 0 dari {n}…")
         self.worker.request_record(out, n, dist, note, self._record_identity())
 
     @QtCore.Slot(object, object, object)
@@ -803,7 +814,7 @@ class Main(QtWidgets.QMainWindow):
 
     @QtCore.Slot(str)
     def on_worker_status(self, message):
-        self.statusBar().showMessage(message)
+        self._record_message(message, error=message.startswith("ERROR"))
         if message.startswith("ERROR"):
             self.btn_rec.setEnabled(True)
 
@@ -835,6 +846,7 @@ class Main(QtWidgets.QMainWindow):
     @QtCore.Slot(str, object, object)
     def on_recorded(self, folder, meta, rows):
         self.btn_rec.setEnabled(True)
+        self._record_message(f"Rekaman tersimpan di {folder}.")
         self.btn_annotate.setEnabled(True)
         self._last_saved = os.path.abspath(folder)
         self._last_identity = dict(meta.get("identity", {}))
